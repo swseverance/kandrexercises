@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Title } from '@angular/platform-browser';
+import { Meta, Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RightOutline } from '@ant-design/icons-angular/icons';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
@@ -73,6 +73,16 @@ describe('Home', () => {
     expect(row(root, '1-1').slice(1)).toEqual(['617', '1,234', '50%']);
     // Nobody has submitted this one.
     expect(row(root, '1-2').slice(1)).toEqual(['0', '0', '–']);
+  });
+
+  it('describes the page within what search results show', async () => {
+    await render(null);
+
+    const description =
+      TestBed.inject(Meta).getTag('name="description"')?.content ?? '';
+
+    expect(description).not.toBe('');
+    expect(description.length).toBeLessThanOrEqual(160);
   });
 
   it('sets the page title', async () => {

@@ -46,7 +46,8 @@ export class Home {
   constructor() {
     inject(Seo).setPage(
       'The C Programming Language exercises',
-      'Work through the exercises from Kernighan and Ritchie’s The C Programming Language (K&R) in your browser. Write C, run it against tests, and compare with a reference solution.',
+      // Search results cut meta descriptions off at about 160 characters.
+      'Work through the exercises from Kernighan and Ritchie’s The C Programming Language (K&R) in your browser: write C, run it against tests, see a solution.',
       '/',
     );
 

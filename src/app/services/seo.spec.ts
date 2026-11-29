@@ -1,7 +1,8 @@
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { Seo, SITE_URL } from './seo';
+import { SITE_URL } from '../../shared/site';
+import { Seo } from './seo';
 
 describe('Seo', () => {
   let seo: Seo;

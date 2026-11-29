@@ -1,14 +1,6 @@
 import { DOCUMENT, inject, Service } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
-
-/** Ends every page title, and is the whole title when a page passes null. */
-const SITE_NAME = 'K&R Exercises';
-
-/**
- * The site's main address, without a trailing slash. Canonical links name
- * it whichever address a page was actually served from.
- */
-export const SITE_URL = 'https://kandrexercises.com';
+import { SITE_NAME, SITE_URL } from '../../shared/site';
 
 /**
  * Sets each page's title, description and canonical URL. Set while

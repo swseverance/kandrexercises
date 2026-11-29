@@ -3,3 +3,9 @@
 /*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
+
+# Until the site moves to kandrexercises.com, this address is a preview of
+# it: kept out of search results, so the two don't compete. A header rather
+# than a robots.txt Disallow, which would stop crawlers from seeing it.
+https://kandrexercises.swseverance.workers.dev/*
+  X-Robots-Tag: noindex
