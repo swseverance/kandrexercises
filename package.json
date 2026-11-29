@@ -16,7 +16,7 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "typecheck:worker": "npm run exercises:test-ids && wrangler types worker/worker-configuration.d.ts && tsc -p worker",
-    "exercises:test-ids": "esbuild scripts/generate-test-ids.ts --bundle --platform=node --format=esm --loader:.md=text --loader:.c=text --log-level=warning | node --input-type=module - > worker/test-ids.json"
+    "exercises:test-ids": "esbuild scripts/generate-test-ids.ts --bundle --platform=node --format=esm --loader:.md=text --loader:.c=text --log-level=warning | node --input-type=module -"
   },
   "private": true,
   "packageManager": "npm@11.19.0",

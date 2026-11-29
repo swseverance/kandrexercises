@@ -3,10 +3,16 @@ import { TestBed } from '@angular/core/testing';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { ExerciseSource } from '../../models/exercise';
+import {
+  ExerciseRecordResponseBody,
+  SubmissionResponseBody,
+} from '../../models/exercise-record';
 import { ExerciseStats } from '../../models/exercise-stats';
 import { TestStatus } from '../../models/exercise-status';
+import { ExerciseSubmission } from '../../models/exercise-submission';
 import { SubmissionResult, TestResult } from '../../models/exercise-test-case';
 import { Auth, AuthUser } from '../services/auth';
+import { DraftStore } from '../services/draft-store';
 import { ExerciseRunner } from '../services/exercise-runner';
 import { Progress } from '../services/progress';
 import { Stats } from '../services/stats';
@@ -31,14 +37,38 @@ function result(...tests: TestResult[]): SubmissionResult {
   };
 }
 
+const NO_RECORD: ExerciseRecordResponseBody = {
+  code: null,
+  result: null,
+  submissions: [],
+};
+
+/** What saving answers when signed out: counted, nothing saved. */
+const NOT_SAVED: SubmissionResponseBody = { stats: null, submission: null };
+
+const SUBMISSION: ExerciseSubmission = {
+  id: 's1',
+  created: '2026-11-29T10:00:00.000Z',
+  status: 'passed',
+  passed: 1,
+  total: 1,
+  code: 'code',
+};
+
 function setup({
   user = null,
   progress = of({}),
   stats = of({}),
+  record = of(NO_RECORD),
+  saved = of(NOT_SAVED),
+  drafts = {},
 }: {
   user?: Pick<AuthUser, 'id'> | null;
   progress?: Observable<Record<string, TestStatus>>;
   stats?: Observable<Record<string, ExerciseStats>>;
+  record?: Observable<ExerciseRecordResponseBody>;
+  saved?: Observable<SubmissionResponseBody>;
+  drafts?: Record<string, string>;
 } = {}) {
   const auth = { user: signal(user) };
   const message = {
@@ -51,13 +81,27 @@ function setup({
     submit: vi.fn(async (): Promise<SubmissionResult | null> => null),
   };
   const getStatuses = vi.fn(() => progress);
+  const getRecord = vi.fn((_exerciseId: string) => record);
+  const saveSubmission = vi.fn(
+    (_exerciseId: string, _submission: unknown) => saved,
+  );
+  const kept = new Map(Object.entries(drafts));
+  const draftStore = {
+    get: (id: string) =>
+      kept.has(id) ? { code: kept.get(id)!, savedAt: '' } : null,
+    delete: vi.fn((id: string) => void kept.delete(id)),
+  };
 
   TestBed.configureTestingModule({
     providers: [
       { provide: Auth, useValue: auth },
       { provide: NzMessageService, useValue: message },
       { provide: ExerciseRunner, useValue: runner },
-      { provide: Progress, useValue: { getStatuses } },
+      {
+        provide: Progress,
+        useValue: { getStatuses, getRecord, saveSubmission },
+      },
+      { provide: DraftStore, useValue: draftStore },
       { provide: Stats, useValue: { getAll: () => stats } },
     ],
   });
@@ -67,7 +111,17 @@ function setup({
   const settle = () => TestBed.tick();
   settle();
 
-  return { store, auth, message, runner, getStatuses, settle };
+  return {
+    store,
+    auth,
+    message,
+    runner,
+    getStatuses,
+    getRecord,
+    saveSubmission,
+    draftStore,
+    settle,
+  };
 }
 
 /** Submits and waits it out, past the least time a submission takes. */
@@ -318,6 +372,234 @@ describe('ExerciseStore', () => {
       finish(result(PASSED));
       await vi.advanceTimersByTimeAsync(MIN_SUBMIT_MS);
       await first;
+    });
+  });
+
+  describe('saved work', () => {
+    const RECORD: ExerciseRecordResponseBody = {
+      code: 'saved code',
+      result: result(PASSED),
+      submissions: [SUBMISSION],
+    };
+
+    it("isn't asked for while signed out", () => {
+      const { store, getRecord, settle } = setup();
+
+      store.open('1-1');
+      settle();
+
+      expect(getRecord).not.toHaveBeenCalled();
+      expect(store.savedCodeOf('1-1')).toBeNull();
+      expect(store.submissionsOf('1-1')).toEqual([]);
+    });
+
+    it("loads the open exercise's record for a signed-in user", () => {
+      const { store, getRecord, settle } = setup({
+        user: { id: 'u1' },
+        record: of(RECORD),
+      });
+
+      store.open('1-1');
+      settle();
+
+      expect(getRecord).toHaveBeenCalledWith('1-1');
+      expect(store.savedCodeOf('1-1')).toEqual({
+        code: 'saved code',
+        submittedAt: SUBMISSION.created,
+      });
+      expect(store.resultOf('1-1')).toEqual(result(PASSED));
+      expect(store.submissionsOf('1-1')).toEqual([SUBMISSION]);
+    });
+
+    it('has no saved code for an exercise never submitted', () => {
+      const { store, settle } = setup({ user: { id: 'u1' } });
+
+      store.open('1-1');
+      settle();
+
+      expect(store.savedCodeOf('1-1')).toBeNull();
+    });
+
+    it('loads it on signing in while the exercise is open', () => {
+      const { store, auth, getRecord, settle } = setup({ record: of(RECORD) });
+      store.open('1-1');
+      settle();
+
+      auth.user.set({ id: 'u1' });
+      settle();
+
+      expect(getRecord).toHaveBeenCalledTimes(1);
+      expect(store.submissionsOf('1-1')).toEqual([SUBMISSION]);
+    });
+
+    it('forgets it on sign-out', () => {
+      const { store, auth, settle } = setup({
+        user: { id: 'u1' },
+        record: of(RECORD),
+      });
+      store.open('1-1');
+      settle();
+
+      auth.user.set(null);
+      settle();
+
+      expect(store.savedCodeOf('1-1')).toBeNull();
+      expect(store.submissionsOf('1-1')).toEqual([]);
+      expect(store.resultOf('1-1')).toBeNull();
+    });
+
+    it("says so and logs when it can't be loaded", () => {
+      const { store, message, settle } = setup({
+        user: { id: 'u1' },
+        record: throwError(() => new Error('offline')),
+      });
+
+      store.open('1-1');
+      settle();
+
+      expect(message.error).toHaveBeenCalledWith(
+        "Couldn't load your saved work",
+      );
+      expect(console.error).toHaveBeenCalled();
+    });
+
+    it("prefers this visit's result to the saved one", async () => {
+      const { store, runner, settle } = setup({
+        user: { id: 'u1' },
+        record: of(RECORD),
+      });
+      store.open('1-1');
+      settle();
+      runner.submit.mockResolvedValue(result(FAILED));
+
+      await submit(store, EXERCISE, 'code');
+
+      expect(store.resultOf('1-1')).toEqual(result(FAILED));
+    });
+  });
+
+  describe('saving a submission', () => {
+    it('sends the code and how it went, signed in or not', async () => {
+      const { store, runner, saveSubmission } = setup();
+      runner.submit.mockResolvedValue(result(PASSED));
+
+      await submit(store, EXERCISE, 'code');
+
+      expect(saveSubmission).toHaveBeenCalledWith('1-1', {
+        code: 'code',
+        ...result(PASSED),
+      });
+    });
+
+    it('sends nothing when nothing ran', async () => {
+      const { store, saveSubmission } = setup();
+
+      await submit(store, EXERCISE, 'code');
+
+      expect(saveSubmission).not.toHaveBeenCalled();
+    });
+
+    it('puts the saved submission first in the history', async () => {
+      const older = { ...SUBMISSION, id: 's0' };
+      const { store, runner, settle } = setup({
+        user: { id: 'u1' },
+        record: of({ code: 'old', result: null, submissions: [older] }),
+        saved: of({ stats: null, submission: SUBMISSION }),
+      });
+      store.open('1-1');
+      settle();
+      runner.submit.mockResolvedValue(result(PASSED));
+
+      await submit(store, EXERCISE, 'code');
+
+      expect(store.submissionsOf('1-1')).toEqual([SUBMISSION, older]);
+      expect(store.savedCodeOf('1-1')).toEqual({
+        code: 'code',
+        submittedAt: SUBMISSION.created,
+      });
+    });
+
+    it("updates the exercise's counts when they've loaded", async () => {
+      const { store, runner } = setup({
+        stats: of({ '1-2': { compiled: 3, passed: 1 } }),
+        saved: of({ stats: { compiled: 8, passed: 5 }, submission: null }),
+      });
+      store.loadStats();
+      runner.submit.mockResolvedValue(result(PASSED));
+
+      await submit(store, EXERCISE, 'code');
+
+      expect(store.statsOf('1-1')).toEqual({ compiled: 8, passed: 5 });
+      expect(store.statsOf('1-2')).toEqual({ compiled: 3, passed: 1 });
+    });
+
+    it("leaves the counts unloaded if they haven't loaded", async () => {
+      const { store, runner } = setup({
+        saved: of({ stats: { compiled: 8, passed: 5 }, submission: null }),
+      });
+      runner.submit.mockResolvedValue(result(PASSED));
+
+      await submit(store, EXERCISE, 'code');
+
+      expect(store.statsOf('1-1')).toBeNull();
+    });
+
+    it('drops the draft once its code is saved', async () => {
+      const { store, runner, draftStore } = setup({
+        user: { id: 'u1' },
+        saved: of({ stats: null, submission: SUBMISSION }),
+        drafts: { '1-1': 'code' },
+      });
+      runner.submit.mockResolvedValue(result(PASSED));
+
+      await submit(store, EXERCISE, 'code');
+
+      expect(draftStore.delete).toHaveBeenCalledWith('1-1');
+    });
+
+    it('keeps a draft typed since submitting, and one that was not saved', async () => {
+      const typedSince = setup({
+        user: { id: 'u1' },
+        saved: of({ stats: null, submission: SUBMISSION }),
+        drafts: { '1-1': 'newer code' },
+      });
+      typedSince.runner.submit.mockResolvedValue(result(PASSED));
+      await submit(typedSince.store, EXERCISE, 'code');
+      expect(typedSince.draftStore.delete).not.toHaveBeenCalled();
+
+      TestBed.resetTestingModule();
+      // Signed out: nothing is saved, so the draft is all that keeps the code.
+      const signedOut = setup({ drafts: { '1-1': 'code' } });
+      signedOut.runner.submit.mockResolvedValue(result(PASSED));
+      await submit(signedOut.store, EXERCISE, 'code');
+      expect(signedOut.draftStore.delete).not.toHaveBeenCalled();
+    });
+
+    it("tells a signed-in user when it couldn't be saved, and keeps the result", async () => {
+      const { store, runner, message } = setup({
+        user: { id: 'u1' },
+        saved: throwError(() => new Error('offline')),
+      });
+      runner.submit.mockResolvedValue(result(PASSED));
+
+      await submit(store, EXERCISE, 'code');
+
+      expect(message.error).toHaveBeenCalledWith(
+        "Couldn't save your submission",
+      );
+      expect(store.statusOf('1-1')).toBe('passed');
+    });
+
+    it("doesn't bother someone signed out when only the count was lost", async () => {
+      const { store, runner, message } = setup({
+        saved: throwError(() => new Error('offline')),
+      });
+      runner.submit.mockResolvedValue(result(PASSED));
+
+      await submit(store, EXERCISE, 'code');
+
+      expect(message.error).not.toHaveBeenCalled();
+      expect(console.error).toHaveBeenCalled();
     });
   });
 });

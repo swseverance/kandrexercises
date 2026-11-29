@@ -1,9 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { map, Observable } from 'rxjs';
+import {
+  ExerciseRecordResponseBody,
+  SubmissionRequestBody,
+  SubmissionResponseBody,
+} from '../../models/exercise-record';
 import { ProgressResponseBody, TestStatus } from '../../models/exercise-status';
 
-/** The signed-in user's progress through the exercises, from the Worker. */
+/** What the Worker keeps about how people are doing on the exercises. */
 @Service()
 export class Progress {
   private readonly http = inject(HttpClient);
@@ -16,5 +21,29 @@ export class Progress {
     return this.http
       .get<ProgressResponseBody>('/api/progress')
       .pipe(map(({ statuses }) => statuses));
+  }
+
+  /**
+   * What the user has saved for an exercise: the code they last submitted,
+   * how it went, and their recent submissions. Errors when signed out.
+   */
+  getRecord(exerciseId: string): Observable<ExerciseRecordResponseBody> {
+    return this.http.get<ExerciseRecordResponseBody>(
+      `/api/exercises/${exerciseId}`,
+    );
+  }
+
+  /**
+   * Records a submission that has been compiled and run here. It is counted
+   * for everyone, and saved if the user is signed in.
+   */
+  saveSubmission(
+    exerciseId: string,
+    submission: SubmissionRequestBody,
+  ): Observable<SubmissionResponseBody> {
+    return this.http.post<SubmissionResponseBody>(
+      `/api/exercises/${exerciseId}`,
+      submission,
+    );
   }
 }

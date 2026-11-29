@@ -2,6 +2,7 @@ import {
   afterNextRender,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -101,24 +102,41 @@ export class ExerciseDetail {
     computation: () => 0,
   });
 
+  /** The code the signed-in user last submitted here, once it has loaded. */
+  private readonly savedCode = computed(() =>
+    this.store.savedCodeOf(this.exerciseId()),
+  );
+
   /**
    * The editor's code. Each exercise starts from what was last typed for
-   * it in this browser, which DraftStore has saved on every edit.
+   * it in this browser, which DraftStore has saved on every edit; failing
+   * that, from the code last submitted; failing that, the starter code.
+   *
+   * A draft older than the latest submission is out of date (say the user
+   * has since submitted from another device), so the submission wins.
    */
   protected readonly code = linkedSignal({
-    source: this.exerciseId,
-    computation: (id) => this.drafts.get(id)?.code ?? STARTER_CODE,
+    source: () => ({ id: this.exerciseId(), saved: this.savedCode() }),
+    computation: ({ id, saved }) => {
+      const draft = this.drafts.get(id);
+
+      if (draft && !(saved?.submittedAt && saved.submittedAt > draft.savedAt)) {
+        return draft.code;
+      }
+
+      return saved?.code ?? draft?.code ?? STARTER_CODE;
+    },
   });
 
   /**
-   * How this visit's latest submission to the exercise went. The store
-   * keeps it, so coming back to an exercise still shows its results.
+   * How the latest submission to the exercise went: one made this visit, or
+   * the one the server has saved for a signed-in user.
    */
   private readonly result = computed(() =>
     this.store.resultOf(this.exerciseId()),
   );
 
-  /** gcc's errors from the last submission; empty when it compiled. */
+  /** The compiler's errors from the last submission; empty when it compiled. */
   protected readonly compilationError = computed(
     () => this.result()?.compilationError ?? '',
   );
@@ -162,8 +180,10 @@ export class ExerciseDetail {
       : exercise.solution;
   });
 
-  /** The signed-in user's submissions, newest first. Nothing fills it yet. */
-  protected readonly submissions = signal<ExerciseSubmission[]>([]);
+  /** The signed-in user's recent submissions here, newest first. */
+  protected readonly submissions = computed(() =>
+    this.store.submissionsOf(this.exerciseId()),
+  );
 
   /** Everyone's counts for this exercise; null until loaded, and if they can't be. */
   protected readonly stats = computed((): Stats | null =>
@@ -183,6 +203,10 @@ export class ExerciseDetail {
       this.hydrated.set(true);
       this.store.loadStats();
     });
+
+    // Keeps the store loading what's saved for whichever exercise is open.
+    effect(() => this.store.open(this.exercise()?.id ?? null));
+    inject(DestroyRef).onDestroy(() => this.store.open(null));
 
     // An effect: the component is reused when moving between exercises.
     effect(() => {

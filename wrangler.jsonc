@@ -9,12 +9,13 @@
   "preview_urls": false,
   // Handles /api/*; everything else is prerendered files served by the CDN.
   "main": "worker/index.ts",
-  // Runs before the Worker is bundled, by both `wrangler dev` (again
-  // whenever an exercise changes) and `wrangler deploy`. See
-  // scripts/generate-test-ids.ts.
+  // Runs before the Worker is bundled, by both `wrangler dev` and
+  // `wrangler deploy`. See scripts/generate-test-ids.ts.
   "build": {
     "command": "npm run exercises:test-ids",
-    "watch_dir": "src/exercises",
+    // With a build command, wrangler dev reloads only for changes in these:
+    // the Worker itself, and the app code it shares (exercises, models).
+    "watch_dir": ["worker", "src"],
   },
   "assets": {
     "directory": "./dist/kandrexercises/browser",

@@ -8,6 +8,7 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
 import { ExerciseSource } from '../../../models/exercise';
 import { ExerciseStats } from '../../../models/exercise-stats';
+import { ExerciseSubmission } from '../../../models/exercise-submission';
 import { SubmissionResult } from '../../../models/exercise-test-case';
 import { Auth, AuthUser } from '../../services/auth';
 import { DraftStore } from '../../services/draft-store';
@@ -53,11 +54,15 @@ async function render(
     stats = null,
     results = {},
     drafts = {},
+    saved = {},
+    submissions = {},
   }: {
     user?: AuthUser | null;
     stats?: Record<string, ExerciseStats> | null;
     results?: Record<string, SubmissionResult>;
-    drafts?: Record<string, string>;
+    drafts?: Record<string, { code: string; savedAt: string } | string>;
+    saved?: Record<string, { code: string; submittedAt: string | null }>;
+    submissions?: Record<string, ExerciseSubmission[]>;
   } = {},
 ) {
   const message = { error: vi.fn() };
@@ -69,17 +74,26 @@ async function render(
   const store = {
     results: signal(results),
     submitting: signal(false),
+    saved: signal(saved),
+    open: vi.fn(),
+    savedCodeOf: (id: string) => store.saved()[id] ?? null,
+    submissionsOf: (id: string) => submissions[id] ?? [],
     submit: vi.fn(async () => undefined),
     loadStats: vi.fn(),
     resultOf: (id: string) => store.results()[id] ?? null,
     statsOf: (id: string) => stats && (stats[id] ?? { compiled: 0, passed: 0 }),
   };
-  const saved = new Map(Object.entries(drafts));
+  const kept = new Map(
+    Object.entries(drafts).map(([id, draft]) => [
+      id,
+      typeof draft === 'string' ? { code: draft, savedAt: '' } : draft,
+    ]),
+  );
   const draftStore = {
-    get: vi.fn((id: string) =>
-      saved.has(id) ? { code: saved.get(id)!, savedAt: '' } : null,
+    get: vi.fn((id: string) => kept.get(id) ?? null),
+    set: vi.fn(
+      (id: string, code: string) => void kept.set(id, { code, savedAt: '' }),
     ),
-    set: vi.fn((id: string, code: string) => void saved.set(id, code)),
   };
 
   TestBed.configureTestingModule({
@@ -230,6 +244,90 @@ describe('ExerciseDetail', () => {
       button(root, 'Submit').click();
 
       expect(store.submit).toHaveBeenCalledWith(OTHER, STARTER_CODE);
+    });
+  });
+
+  describe('saved work', () => {
+    const SAVED = { code: 'saved code', submittedAt: '2026-11-29T10:00:00Z' };
+
+    it("tells the store which exercise is open, and when it's left", async () => {
+      const { fixture, store } = await render(EXERCISE);
+      expect(store.open).toHaveBeenLastCalledWith('1-13a');
+
+      fixture.componentRef.setInput('exercise', OTHER);
+      await fixture.whenStable();
+      expect(store.open).toHaveBeenLastCalledWith('1-1');
+
+      fixture.destroy();
+      expect(store.open).toHaveBeenLastCalledWith(null);
+    });
+
+    it('starts from the code last submitted when nothing was typed here', async () => {
+      const { store, root } = await render(EXERCISE, {
+        saved: { '1-13a': SAVED },
+      });
+
+      button(root, 'Submit').click();
+
+      expect(store.submit).toHaveBeenCalledWith(EXERCISE, 'saved code');
+    });
+
+    it('switches to it when it arrives after the page opened', async () => {
+      const { fixture, store, root } = await render(EXERCISE);
+
+      store.saved.set({ '1-13a': SAVED });
+      await fixture.whenStable();
+      button(root, 'Submit').click();
+
+      expect(store.submit).toHaveBeenCalledWith(EXERCISE, 'saved code');
+    });
+
+    it('keeps a draft typed since the last submission', async () => {
+      const { store, root } = await render(EXERCISE, {
+        saved: { '1-13a': SAVED },
+        drafts: {
+          '1-13a': { code: 'draft code', savedAt: '2026-11-29T11:00:00Z' },
+        },
+      });
+
+      button(root, 'Submit').click();
+
+      expect(store.submit).toHaveBeenCalledWith(EXERCISE, 'draft code');
+    });
+
+    it('prefers the last submission to an older draft', async () => {
+      const { store, root } = await render(EXERCISE, {
+        saved: { '1-13a': SAVED },
+        drafts: {
+          '1-13a': { code: 'old draft', savedAt: '2026-11-29T09:00:00Z' },
+        },
+      });
+
+      button(root, 'Submit').click();
+
+      expect(store.submit).toHaveBeenCalledWith(EXERCISE, 'saved code');
+    });
+
+    it("lists the user's submissions", async () => {
+      const { root } = await render(EXERCISE, {
+        submissions: {
+          '1-13a': [
+            {
+              id: 's1',
+              created: '2026-11-29T10:00:00Z',
+              status: 'passed',
+              passed: 2,
+              total: 2,
+              code: 'code',
+            },
+          ],
+        },
+      });
+
+      expect(
+        root.querySelectorAll('app-submissions nz-collapse-panel').length,
+      ).toBe(1);
+      expect(root.querySelector('app-submissions .empty')).toBeNull();
     });
   });
 
