@@ -104,19 +104,18 @@ describe('App', () => {
   });
 
   describe('coming back from signing in', () => {
-    afterEach(() => {
-      history.replaceState(null, '', '/');
-      vi.restoreAllMocks();
-    });
+    afterEach(() => vi.restoreAllMocks());
 
     async function arrive(url: string, user: AuthUser | null) {
-      history.replaceState(null, '', url);
       // On the class: the message is sent while the app is being made.
       const success = vi.spyOn(NzMessageService.prototype, 'success');
       const fixture = await render(fakeAuth(user));
+      const router = TestBed.inject(Router);
+
+      await router.navigateByUrl(url);
       await fixture.whenStable();
 
-      return { success, router: TestBed.inject(Router) };
+      return { success, router };
     }
 
     const ADA = { id: 'u1', name: 'Ada', email: 'ada@example.com' };
