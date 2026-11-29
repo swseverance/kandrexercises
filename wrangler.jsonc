@@ -7,6 +7,12 @@
   // preview URLs: sign-in is tied to one address, so it couldn't work on
   // them.
   "routes": [{ "pattern": "kandrexercises.com", "custom_domain": true }],
+  // Without this, `wrangler dev` takes the route above as the address the
+  // Worker sees, rewriting each request's Host and Origin to
+  // kandrexercises.com; auth then rejects the Origin, which isn't the
+  // BETTER_AUTH_URL in .dev.vars. The address here is ng serve's, which
+  // proxies /api to the Worker.
+  "dev": { "host": "localhost:4200", "upstream_protocol": "http" },
   "workers_dev": false,
   "preview_urls": false,
   // Handles /api/*; everything else is prerendered files served by the CDN.

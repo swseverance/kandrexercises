@@ -91,7 +91,7 @@ export type ParsedSubmission = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const STOP_REASONS: readonly unknown[] = ['timeout', 'outputLimit'];
+const STOP_REASONS: readonly unknown[] = ['timeout', 'outputLimit', 'crashed'];
 
 function parseTest(value: unknown): TestResult | null {
   if (!isRecord(value)) return null;

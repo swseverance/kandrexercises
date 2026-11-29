@@ -1,4 +1,5 @@
-#include <stdlib.h> /* malloc, free, NULL */
+#include <stdlib.h> /* malloc, free, atoi, NULL */
+#include <string.h> /* strcmp */
 #include <fcntl.h>  /* open, creat, O_RDONLY, O_WRONLY */
 #include <unistd.h> /* read, write, close, lseek */
 
@@ -46,33 +47,79 @@ FILE *fopen(const char *name, const char *mode);
 int fflush(FILE *fp);
 int fclose(FILE *fp);
 
-/* copy the input to out.txt, append "--", then print out.txt */
+#define MAXWORD 100  /* longest word of a command, + 1 */
+#define MAXFILES 100 /* most open commands */
+
+int getword(char *w, int lim);
+void put(char *s);
+
+/* carry out the commands on the standard input: open, read, write,
+   flush and close files, printing with putchar */
 int main(void) {
-  FILE *fp;
-  int c;
-  char *s;
+  FILE *files[MAXFILES], *fp;
+  int nfiles = 0, c, end, n;
+  char cmd[MAXWORD], a[MAXWORD], b[MAXWORD];
 
-  if ((fp = fopen("out.txt", "w")) == NULL)
-    return 1;
-  while ((c = getchar()) != EOF)
-    putc(c, fp);
-  fclose(fp);
+  while ((end = getword(cmd, MAXWORD)) != EOF || cmd[0] != '\0') {
+    a[0] = b[0] = '\0';
+    if (end == ' ')
+      end = getword(a, MAXWORD);
+    n = atoi(a);
+    fp = (a[0] != '\0' && n >= 0 && n < nfiles) ? files[n] : NULL;
 
-  if ((fp = fopen("out.txt", "a")) == NULL)
-    return 1;
-  for (s = "--\n"; *s; s++)
-    putc(*s, fp);
-  fclose(fp);
+    if (strcmp(cmd, "write") == 0 && fp != NULL) {
+      /* the rest of the line, as it is */
+      while (end == ' ' && (c = getchar()) != '\n' && c != EOF)
+        putc(c, fp);
+      putc('\n', fp);
+      continue;
+    }
+    if (end == ' ')
+      end = getword(b, MAXWORD);
+    while (end != '\n' && end != EOF) /* skip the rest of the line */
+      end = getchar();
 
-  if ((fp = fopen("out.txt", "r")) == NULL)
-    return 1;
-  while ((c = getc(fp)) != EOF)
-    putchar(c);
-  fclose(fp);
-
+    if (strcmp(cmd, "open") == 0 && nfiles < MAXFILES) {
+      fp = files[nfiles++] = fopen(a, b);
+      put(fp != NULL ? "ok\n" : "NULL\n");
+    } else if (strcmp(cmd, "read") == 0 && fp != NULL) {
+      for (n = atoi(b); n > 0 && (c = getc(fp)) != EOF; n--)
+        putchar(c);
+      if (feof(fp))
+        put("<EOF>");
+      put("\n");
+    } else if (strcmp(cmd, "flush") == 0) {
+      if (a[0] == '\0')
+        fflush(NULL);
+      else if (fp != NULL)
+        fflush(fp);
+    } else if (strcmp(cmd, "close") == 0 && fp != NULL)
+      put(fclose(fp) == 0 ? "ok\n" : "EOF\n");
+    else if (strcmp(cmd, "mark") == 0)
+      write(1, "[mark]\n", 7);
+  }
   fflush(stdout);
-  write(1, "[end]\n", 6);
   return 0;
+}
+
+/* getword: read the next word on the line into w; return the character
+   that ended it: a blank, a newline or EOF */
+int getword(char *w, int lim) {
+  int c;
+
+  while ((c = getchar()) == ' ')
+    ;
+  for (; c != ' ' && c != '\n' && c != EOF; c = getchar())
+    if (--lim > 0)
+      *w++ = c;
+  *w = '\0';
+  return c;
+}
+
+/* put: print the string s with putchar */
+void put(char *s) {
+  while (*s)
+    putchar(*s++);
 }
 
 /* _flushbuf: write out a full output buffer, allocating it the first

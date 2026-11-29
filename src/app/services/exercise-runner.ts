@@ -17,6 +17,7 @@ import {
 } from '../../exercises/toolchain';
 import { ExerciseSource, ExerciseTestCaseSource } from '../../models/exercise';
 import { SubmissionResult, TestResult } from '../../models/exercise-test-case';
+import { formatC } from './code-formatter';
 
 /**
  * Where the Wasmer SDK is served from (see the assets in angular.json). It
@@ -61,9 +62,11 @@ export class ExerciseRunner {
     );
   }
 
-  /** The code formatted. For now, the code as it was given. */
+  /** The code formatted, as the reference solutions are. */
   async format(code: string): Promise<string> {
-    return code;
+    await new Promise((res) => setTimeout(res, 1000));
+
+    return formatC(code);
   }
 
   /**
@@ -234,7 +237,15 @@ export class ExerciseRunner {
         stdin: test.stdin ?? '',
         timeoutMs: RUN_TIMEOUT_MS,
         outputBytes: OUTPUT_LIMIT_BYTES,
-      });
+      })
+      // A program that traps (an array index out of bounds, a null or wild
+      // pointer, recursion too deep) ends the run with an error, and what
+      // it had printed is lost.
+      .catch(() => null);
+
+    if (!output) {
+      return { ...NOT_RUN, stopReason: 'crashed' };
+    }
 
     const actualStdout = decoder.decode(output.stdout.bytes);
     const stopReason =

@@ -145,6 +145,23 @@ export const exercise: ExerciseSource = {
       stdin: '  ab  \n    c\n',
       expectedStdout: '  ab  \n\tc\n',
     },
+    // Blanks at the end of the input that reach no tab stop.
+    { id: '8b2e61f4', args: ['+4'], stdin: 'ab ', expectedStdout: 'ab ' },
+    { id: 'd7049c3a', stdin: 'ab   ', expectedStdout: 'ab   ' },
+    // A tab stop at every column: each blank reaches one, so each stays.
+    {
+      id: '41c8f5e9',
+      args: ['+1'],
+      stdin: '        x  y\n',
+      expectedStdout: '        x  y\n',
+    },
+    // No tab stops before column m, however far that is.
+    {
+      id: 'a65d0b17',
+      args: ['-10', '+4'],
+      stdin: 'a       b\n',
+      expectedStdout: 'a       b\n',
+    },
     // A last line with no newline.
     { id: '30fe6a41', args: ['+4'], stdin: '    x', expectedStdout: '\tx' },
     // 101 tab stops on one line.

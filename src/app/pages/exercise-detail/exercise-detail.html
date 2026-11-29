@@ -21,25 +21,25 @@
   <ng-template #submit>
     <div class="code-actions">
       <!-- Nothing can be submitted until the compiler has arrived, which
-           only takes time on a first visit. -->
+           only takes time on a first visit. While the tests run the button
+           stays as it is under a spinner, and further clicks do nothing. -->
       <button
         nz-button
         nzType="primary"
         type="button"
-        [nzLoading]="downloadingCompiler"
-        [disabled]="
-          downloadingCompiler || submissionPending || selectedTabIndex() !== 0
-        "
+        [class.spinner-over-label]="!downloadingCompiler"
+        [nzLoading]="downloadingCompiler || submissionPending"
+        [disabled]="downloadingCompiler || selectedTabIndex() !== 0"
         (click)="onSubmit()"
       >
         {{ downloadingCompiler ? 'Downloading compiler' : 'Submit' }}
       </button>
       <button
-        class="format-button"
+        class="format-button spinner-over-label"
         nz-button
         type="button"
         [nzLoading]="formatting()"
-        [disabled]="submissionPending || selectedTabIndex() !== 0"
+        [disabled]="selectedTabIndex() !== 0"
         (click)="onFormat()"
       >
         Format
@@ -68,8 +68,12 @@
       </app-panel>
 
       <app-panel class="code-panel">
+        <!-- No pane fade: nz-tabs starts it at opacity 0 and only a browser
+             animation frame raises it, so the prerendered pane, and the
+             editor skeleton in it, would be invisible until hydration. -->
         <nz-tabs
           nzDestroyInactiveTabPane
+          [nzAnimated]="{ inkBar: true, tabPane: false }"
           [nzTabBarExtraContent]="submit"
           [nzSelectedIndex]="selectedTabIndex()"
           (nzSelectedIndexChange)="selectedTabIndex.set($event)"

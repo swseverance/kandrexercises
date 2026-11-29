@@ -2,7 +2,7 @@ import { TestFile } from './exercise';
 import { TestStatus } from './exercise-status';
 
 /** Why a test run was stopped before it finished on its own. */
-export type TestStopReason = 'timeout' | 'outputLimit';
+export type TestStopReason = 'timeout' | 'outputLimit' | 'crashed';
 
 /** How the user's program did on one test. */
 export type TestResult = {

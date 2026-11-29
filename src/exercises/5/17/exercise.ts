@@ -116,6 +116,21 @@ export const exercise: ExerciseSource = {
       stdin: 'a 10\nb 010\nc 9\nd 10.0\n',
       expectedStdout: 'c 9\nb 010\na 10\nd 10.0\n',
     },
+    // A field number of two digits.
+    {
+      id: '7c0e35a9',
+      args: ['+12n'],
+      ...sortTest(
+        ['3 z', '1 y', '2 x'].map((end) => `a b c d e f g h i j k ${end}`),
+        [{ field: 12, numeric: true }],
+      ),
+    },
+    // A line as long as a line may be.
+    {
+      id: 'e58b1d42',
+      stdin: 'b'.repeat(1000) + '\na\n',
+      expectedStdout: 'a\n' + 'b'.repeat(1000) + '\n',
+    },
     // A key on a field most lines don't have: they come first, in the
     // order the next key gives.
     {

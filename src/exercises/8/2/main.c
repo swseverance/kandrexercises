@@ -1,4 +1,5 @@
-#include <stdlib.h> /* malloc, NULL */
+#include <stdlib.h> /* malloc, atoi, NULL */
+#include <string.h> /* strcmp, strtok */
 #include <fcntl.h>  /* open, creat, O_RDONLY, O_WRONLY */
 #include <unistd.h> /* read, write, lseek, close */
 
@@ -41,23 +42,60 @@ int _fillbuf(FILE *);
 
 FILE *fopen(const char *name, const char *mode);
 
-/* copy the named files to the standard output with getc and write */
-int main(int argc, char *argv[]) {
-  FILE *fp;
-  int c;
-  char ch;
+#define MAXLINE 200  /* longest command line, + 1 */
+#define MAXFILES 100 /* most open commands */
 
-  while (--argc > 0)
-    if ((fp = fopen(*++argv, "r")) != NULL) {
-      while ((c = getc(fp)) != EOF) {
+int getline(char *s, int lim);
+void put(char *s);
+
+/* carry out the commands on the standard input: open a file, or read
+   from one opened earlier */
+int main(void) {
+  FILE *files[MAXFILES], *fp;
+  int nfiles = 0, c, n;
+  char line[MAXLINE], *cmd, *a, *b, ch;
+
+  while (getline(line, MAXLINE) > 0) {
+    cmd = strtok(line, " \n");
+    a = strtok(NULL, " \n");
+    b = strtok(NULL, " \n");
+    if (cmd == NULL || a == NULL)
+      continue;
+    if (strcmp(cmd, "open") == 0 && nfiles < MAXFILES) {
+      fp = files[nfiles++] = fopen(a, b != NULL ? b : "");
+      put(fp != NULL ? "ok\n" : "NULL\n");
+    } else if (strcmp(cmd, "read") == 0 && b != NULL) {
+      n = atoi(a);
+      if (n < 0 || n >= nfiles || (fp = files[n]) == NULL)
+        continue;
+      for (n = atoi(b); n > 0 && (c = getc(fp)) != EOF; n--) {
         ch = c;
         write(1, &ch, 1);
       }
-      close(fp->fd); /* done with the file: free its slot in _iob */
-      free(fp->base);
-      fp->flag.is_read = 0;
+      if (feof(fp))
+        put("<EOF>");
+      put("\n");
     }
+  }
   return 0;
+}
+
+/* getline: read a line from the standard input into s, return length */
+int getline(char *s, int lim) {
+  int c = EOF;
+  char *start = s;
+
+  while (--lim > 0 && (c = getc(stdin)) != EOF && c != '\n')
+    *s++ = c;
+  if (c == '\n')
+    *s++ = c;
+  *s = '\0';
+  return s - start;
+}
+
+/* put: write the string s to the standard output */
+void put(char *s) {
+  write(1, s, strlen(s));
 }
 
 /* fopen: open file, return file ptr; flags as fields */

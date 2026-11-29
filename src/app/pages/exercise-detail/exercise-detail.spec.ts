@@ -369,13 +369,16 @@ describe('ExerciseDetail', () => {
       expect(testLabels(root)).toEqual(['—', '—']);
     });
 
-    it('disables Submit while a submission is running', async () => {
+    it('shows a spinner on Submit, still enabled, while a submission is running', async () => {
       const { fixture, root, store } = await render(EXERCISE);
 
       store.submitting.set(true);
       await fixture.whenStable();
 
-      expect(button(root, 'Submit').disabled).toBe(true);
+      const submit = button(root, 'Submit');
+      expect(submit.disabled).toBe(false);
+      expect(submit.classList).toContain('ant-btn-loading');
+      expect(submit.classList).toContain('spinner-over-label');
     });
   });
 
@@ -399,6 +402,19 @@ describe('ExerciseDetail', () => {
   });
 
   describe('formatting', () => {
+    it('ignores Format, without disabling it, while a submission is running', async () => {
+      const { fixture, root, runner, store } = await render(EXERCISE);
+
+      store.submitting.set(true);
+      await fixture.whenStable();
+      const format = button(root, 'Format');
+      format.click();
+      await fixture.whenStable();
+
+      expect(format.disabled).toBe(false);
+      expect(runner.format).not.toHaveBeenCalled();
+    });
+
     it('puts the formatted code in the editor and saves it', async () => {
       const { fixture, root, runner, store, draftStore } =
         await render(EXERCISE);

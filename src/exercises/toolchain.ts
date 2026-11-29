@@ -243,6 +243,12 @@ export function compileArgs(dir: string, withPrelude = false): string[] {
     '-std=c17',
     // The default stack is 64 KB, which ordinary recursion overflows.
     '-Wl,-z,stack-size=8388608',
+    // Stop a program that indexes past the end of an array or follows a
+    // null pointer, where it would otherwise carry on, often with the right
+    // answer. The checks trap, as the full sanitizers' libraries don't
+    // exist here; an overrun through a pointer isn't caught.
+    '-fsanitize=bounds,null',
+    '-fsanitize-trap=bounds,null',
     ...(withPrelude ? ['-include', preludeFile(dir)] : []),
     `${dir}/main.c`,
     STARTUP_FILE,

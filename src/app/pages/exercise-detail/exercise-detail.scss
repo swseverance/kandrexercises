@@ -33,18 +33,29 @@
   @include bp.mobile {
     display: none;
   }
+}
 
-  &.ant-btn-loading {
-    > ::ng-deep .ant-btn-loading-icon {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-    }
+// A loading button that keeps its size: the spinner sits over the label
+// instead of beside it.
+.spinner-over-label.ant-btn-loading {
+  > ::ng-deep .ant-btn-loading-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
 
-    > ::ng-deep :not(.ant-btn-loading-icon) {
-      color: transparent;
-    }
+  > ::ng-deep :not(.ant-btn-loading-icon) {
+    color: transparent;
+  }
+
+  ::ng-deep .anticon {
+    padding-inline-end: 0;
+  }
+
+  > ::ng-deep span:last-child {
+    position: relative;
+    z-index: -1000;
   }
 }
 

@@ -87,6 +87,20 @@ export const exercise: ExerciseSource = {
       stdin: GROUPS.map(([s, t, n]) => `${s}\n${t}\n${n}\n`).join(''),
       expectedStdout: GROUPS.map((group) => model(...group)).join(''),
     },
+    // t one shorter than n: strncpy pads with a single '\\0', which ends
+    // the string there.
+    {
+      id: 'c3a17e80',
+      stdin: 'abcdef\nxy\n3\n',
+      expectedStdout: 'xy\nabcdefxy\n-1\n',
+    },
+    // An n of two digits.
+    {
+      id: '5e90b2d6',
+      stdin: 'abcdefghijkl\nmnopqrstuvwxyzABCDEFGH\n19\n',
+      expectedStdout:
+        'mnopqrstuvwxyzABCDE\nabcdefghijklmnopqrstuvwxyzABCDE\n-1\n',
+    },
     // A last line with no newline.
     { id: 'f5e5f442', stdin: 'hi\nthere\n1', expectedStdout: 'ti\nhit\n-1\n' },
     // 1000-character strings, n of 1000.

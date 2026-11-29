@@ -137,6 +137,20 @@ describe('parseSubmission', () => {
     expect(parseSubmission(input, ['a'])).toEqual({ error });
   });
 
+  it('accepts a test whose program crashed', () => {
+    const crashed = {
+      ...FAILED,
+      actualStdout: '',
+      stopReason: 'crashed',
+      exitCode: null,
+    };
+
+    expect(parseSubmission(body({ a: crashed }), ['a'])).toMatchObject({
+      statuses: { a: 'failed' },
+      status: 'failed',
+    });
+  });
+
   it("doesn't mistake an inherited property for a test's result", () => {
     expect(parseSubmission(body({}), ['constructor'])).toMatchObject({
       statuses: {},

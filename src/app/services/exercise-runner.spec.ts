@@ -25,10 +25,6 @@ describe('ExerciseRunner', () => {
     warn.mockRestore();
   });
 
-  it('gives code back unformatted for now', async () => {
-    expect(await setup().format('int  main(){}')).toBe('int  main(){}');
-  });
-
   it('runs nothing while prerendering', async () => {
     expect(
       await setup('server').submit({} as ExerciseSource, 'code'),

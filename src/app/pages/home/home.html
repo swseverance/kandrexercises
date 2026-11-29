@@ -27,14 +27,12 @@
   <li>
     Each submission is compiled and run in your own browser, not on a server.
     The compiler is Clang built for WebAssembly, run as
-    <code>clang -Wall -std=c17 -o main main.c -lm</code>. It is a large download
-    the first time, about 110 MB, and your browser keeps it after that.
+    <code>clang -Wall -std=c17 -o main main.c -lm</code>.
   </li>
   <li>
     Your program runs against tests that supply input, command-line arguments
     and files. It runs as 32-bit WebAssembly, so <code>long</code> is 32 bits,
-    like <code>int</code>, and nothing stops a program that reads or writes
-    outside an array: it may carry on and even print the right answer.
+    like <code>int</code>.
   </li>
   <li>
     See which tests pass, exactly where your output differs, and your submission

@@ -109,6 +109,10 @@ describe('describeVerdict', () => {
       'Time Limit Exceeded',
     );
     expect(verdict({ exitCode: null }).label).toBe('Not Run');
+    // No exit code either, but it did run.
+    expect(verdict({ stopReason: 'crashed', exitCode: null }).label).toBe(
+      'Crashed',
+    );
     expect(verdict({ status: 'indeterminate' }).label).toBe('—');
     expect(verdict({ status: 'passed' }).label).toBe('Passed');
   });

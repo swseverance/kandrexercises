@@ -35,6 +35,11 @@
                 "output": "/assets/"
               },
               {
+                "glob": "clang-format.wasm",
+                "input": "node_modules/@wasm-fmt/clang-format",
+                "output": "/clang-format/"
+              },
+              {
                 "glob": "**/*",
                 "input": "node_modules/@wasmer/sdk/dist",
                 "output": "/wasmer/dist/",

@@ -236,8 +236,9 @@ export class ExerciseDetail {
   }
 
   protected async onFormat(): Promise<void> {
-    // A second click while one is in flight does nothing.
-    if (this.formatting()) return;
+    // A second click while one is in flight does nothing, nor does a click
+    // while the tests run: the code they're running on mustn't change.
+    if (this.formatting() || this.submitting()) return;
 
     const id = this.exerciseId();
     this.formatting.set(true);

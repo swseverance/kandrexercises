@@ -84,7 +84,8 @@ export function describeVerdict(
     };
   }
 
-  if (test.exitCode === null) {
+  // A program that crashed has no exit code either.
+  if (test.exitCode === null && test.stopReason !== 'crashed') {
     return {
       tone: 'error',
       label: 'Not Run',
@@ -100,6 +101,16 @@ export function describeVerdict(
       title: 'Time limit exceeded',
       detail:
         'Your program ran too long and was stopped. Look for a loop that never ends.',
+    };
+  }
+
+  if (test.stopReason === 'crashed') {
+    return {
+      tone: 'error',
+      label: 'Crashed',
+      title: 'Crashed',
+      detail:
+        'Your program was stopped for using memory it must not: an array index out of bounds, a null or bad pointer, or recursion that went too deep.',
     };
   }
 
