@@ -30,11 +30,20 @@ describe('exercise list', () => {
   });
 });
 
-// The grader compiles with -std=c17 on Linux, where glibc's headers
-// leave out POSIX extras like getline that the book defines itself. macOS
-// headers ignore -std for this, so ask them for plain ANSI C here.
-const MACOS_STRICT_HEADERS =
-  process.platform === 'darwin' ? ['-D_ANSI_SOURCE'] : [];
+// What only a Mac's compiler needs, so the solutions build here as they do
+// for the grader on Linux.
+const MACOS_FLAGS =
+  process.platform === 'darwin'
+    ? [
+        // The grader compiles with -std=c17, where glibc's headers leave
+        // out POSIX extras like getline that the book defines itself.
+        // macOS headers ignore -std for this, so ask them for plain ANSI C.
+        '-D_ANSI_SOURCE',
+        // macOS marks sprintf deprecated, in favour of snprintf. The book
+        // uses it, glibc doesn't warn, and a warning fails a solution.
+        '-Wno-deprecated-declarations',
+      ]
+    : [];
 
 describe('exercise test ids', () => {
   for (const exercise of EXERCISES) {
@@ -107,7 +116,7 @@ describe('exercise solutions', () => {
             '-Wall',
             '-std=c17',
             '-fsanitize=address', // as the grader does
-            ...MACOS_STRICT_HEADERS,
+            ...MACOS_FLAGS,
             '-o',
             binPath,
             join(dir, 'main.c'),

@@ -1,10 +1,19 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCollapseModule } from 'ng-zorro-antd/collapse';
+import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzTypographyModule } from 'ng-zorro-antd/typography';
 import { CHAPTERS } from '../../../exercises/chapters';
+import { ExerciseStats } from '../../../models/exercise-stats';
 import { ExerciseNamePipe } from '../../pipes/exercise-name-pipe';
 import { PassRatePipe } from '../../pipes/pass-rate-pipe';
 import { Seo } from '../../services/seo';
@@ -37,11 +46,16 @@ const CHAPTER_TITLES: Record<number, string> = {
   styleUrl: './home.scss',
 })
 export class Home {
+  private readonly statsService = inject(Stats);
+  private readonly message = inject(NzMessageService);
+  private readonly destroyRef = inject(DestroyRef);
+
   // Part of the bundle, so the prerendered page links every exercise by
   // name. The counts beside them arrive later, in the browser.
   protected readonly chapters = CHAPTERS;
   protected readonly chapterTitles = CHAPTER_TITLES;
-  protected readonly stats = inject(Stats);
+  /** Everyone's counts by exercise id; null until loaded, and if they can't be. */
+  private readonly stats = signal<Record<string, ExerciseStats> | null>(null);
 
   constructor() {
     inject(Seo).setPage(
@@ -49,5 +63,30 @@ export class Home {
       'Work through the exercises from Kernighan and Ritchie’s The C Programming Language (K&R) in your browser. Write C, run it against tests, and compare with a reference solution.',
       '/',
     );
+
+    // Only runs in a browser. Pages are prerendered once at build time, so
+    // counts baked into them would be out of date until the next deploy.
+    afterNextRender(() => this.loadStats());
+  }
+
+  /** An exercise's counts; one nobody has submitted counts as zero. */
+  protected statsFor(exerciseId: string): ExerciseStats | null {
+    const stats = this.stats();
+
+    return stats && (stats[exerciseId] ?? { compiled: 0, passed: 0 });
+  }
+
+  private loadStats(): void {
+    this.statsService
+      .getAll()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (stats) => this.stats.set(stats),
+        // The counts are an extra: the tables show dashes without them.
+        error: (err) => {
+          console.error('[home] failed to load exercise stats', err);
+          this.message.error("Couldn't load the submission counts");
+        },
+      });
   }
 }

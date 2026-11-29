@@ -32,8 +32,8 @@ export async function getStatsHandler(env: Env): Promise<Response> {
     };
 
     return Response.json(body, {
-      // The same for every visitor, and fine a minute out of date.
-      headers: { 'Cache-Control': 'public, max-age=60' },
+      // Always current: a count should include a submission just made.
+      headers: { 'Cache-Control': 'no-store' },
     });
   } catch (err) {
     // The counts are an extra: the page shows dashes without them.

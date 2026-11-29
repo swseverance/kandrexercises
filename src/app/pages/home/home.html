@@ -98,7 +98,7 @@
     </thead>
     <tbody>
       @for (exercise of chapter.exercises; track exercise.id) {
-        @let counts = stats.of(exercise.id);
+        @let counts = statsFor(exercise.id);
         <tr>
           <td>
             <a [routerLink]="['/exercises', exercise.id]"

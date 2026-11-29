@@ -13,6 +13,7 @@ import {
   RightOutline,
   SunOutline,
 } from '@ant-design/icons-angular/icons';
+import { provideNzConfig } from 'ng-zorro-antd/core/config';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
 import { routes } from './app.routes';
 
@@ -22,6 +23,9 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     provideClientHydration(),
     provideHttpClient(withFetch()),
+    provideNzConfig({
+      message: { nzMaxStack: 1 },
+    }),
     provideNzIcons([
       GithubOutline,
       LoginOutline,
