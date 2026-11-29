@@ -1,12 +1,26 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { AsyncPipe } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { NzLayoutModule } from 'ng-zorro-antd/layout';
+import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
+import { Theme } from './services/theme';
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
+  imports: [
+    AsyncPipe,
+    NzLayoutModule,
+    NzButtonModule,
+    NzIconModule,
+    NzTooltipModule,
+    RouterLink,
+    RouterOutlet,
+  ],
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
 export class App {
-  protected readonly title = signal('kandrexercises');
+  protected readonly theme = inject(Theme);
 }

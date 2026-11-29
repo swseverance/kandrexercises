@@ -1,13 +1,116 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Kandrexercises</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-</head>
-<body>
-  <app-root></app-root>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>K&amp;R Exercises</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="K&amp;R Exercises" />
+    <!-- og:image needs an absolute URL. -->
+    <meta
+      property="og:image"
+      content="https://kandrexercises.com/og-image.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="K&amp;R Exercises: solve the exercises from The C Programming Language in your browser."
+    />
+    <!-- X reads og:title, og:description and og:image too. -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Real files, not a data: URI: Google only shows an icon it can fetch,
+         and otherwise falls back to /favicon.ico. -->
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  </head>
+  <body>
+    <!--
+      Applies the saved theme (or the OS preference) before first paint and
+      puts a controller on window.theme, which the Theme service wraps.
+      Both theme stylesheets are linked in <head>; this disables the one
+      not in use.
+    -->
+    <script>
+      (function () {
+        var STORAGE_KEY = 'kandrexercises-theme';
+        var CLASSES = {
+          light: 'kandrexercises-light-theme',
+          dark: 'kandrexercises-dark-theme',
+        };
+        // Each theme stylesheet's bundleName in angular.json.
+        var STYLESHEETS = { light: 'light-theme', dark: 'dark-theme' };
+
+        // Reading localStorage throws when the browser blocks site data.
+        function storage() {
+          try {
+            return window.localStorage;
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function read() {
+          try {
+            var store = storage();
+            var value = store && store.getItem(STORAGE_KEY);
+            return value === 'light' || value === 'dark' ? value : null;
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function write(mode) {
+          try {
+            var store = storage();
+            if (store) store.setItem(STORAGE_KEY, mode);
+          } catch (e) {
+            // Quota exceeded or writes blocked: the theme still applies for
+            // this page, it just won't be remembered.
+          }
+        }
+
+        function stylesheet(mode) {
+          return document.querySelector(
+            'link[href^="' + STYLESHEETS[mode] + '"]',
+          );
+        }
+
+        function apply(mode) {
+          var other = mode === 'dark' ? 'light' : 'dark';
+
+          var active = stylesheet(mode);
+          var inactive = stylesheet(other);
+          if (active) active.disabled = false;
+          if (inactive) inactive.disabled = true;
+
+          document.body.classList.add(CLASSES[mode]);
+          document.body.classList.remove(CLASSES[other]);
+
+          theme.mode = mode;
+        }
+
+        var theme = {
+          mode: 'light',
+          set: function (mode) {
+            write(mode);
+            apply(mode);
+          },
+          toggle: function () {
+            theme.set(theme.mode === 'dark' ? 'light' : 'dark');
+          },
+        };
+
+        var prefersDark =
+          window.matchMedia &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+        apply(read() || (prefersDark ? 'dark' : 'light'));
+
+        window.theme = theme;
+      })();
+    </script>
+    <app-root></app-root>
+  </body>
 </html>
