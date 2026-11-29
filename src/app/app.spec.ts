@@ -5,6 +5,8 @@ import {
   GithubOutline,
   LoginOutline,
   LogoutOutline,
+  MenuFoldOutline,
+  MenuUnfoldOutline,
   MoonOutline,
   SunOutline,
 } from '@ant-design/icons-angular/icons';
@@ -31,6 +33,8 @@ async function render(auth = fakeAuth(null)) {
         GithubOutline,
         LoginOutline,
         LogoutOutline,
+        MenuFoldOutline,
+        MenuUnfoldOutline,
         MoonOutline,
         SunOutline,
       ]),

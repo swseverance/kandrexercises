@@ -9,9 +9,18 @@
   "preview_urls": false,
   // Handles /api/*; everything else is prerendered files served by the CDN.
   "main": "worker/index.ts",
+  // Runs before the Worker is bundled, by both `wrangler dev` (again
+  // whenever an exercise changes) and `wrangler deploy`. See
+  // scripts/generate-test-ids.ts.
+  "build": {
+    "command": "npm run exercises:test-ids",
+    "watch_dir": "src/exercises",
+  },
   "assets": {
     "directory": "./dist/kandrexercises/browser",
-    "html_handling": "auto-trailing-slash",
+    // Pages are built as /exercises/1-1/index.html but linked, and named in
+    // their canonical URLs, without the trailing slash.
+    "html_handling": "drop-trailing-slash",
     "not_found_handling": "404-page",
     // Without this, an /api request that matches no file gets the 404 page
     // instead of reaching the Worker.

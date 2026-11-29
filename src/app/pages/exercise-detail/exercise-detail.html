@@ -1,0 +1,14 @@
+@let current = exercise();
+
+@if (current) {
+  <h1 nz-typography>{{ current | exerciseName }}: {{ current.title }}</h1>
+
+  <!--
+    The markdown comes from this repo, and Angular sanitizes [innerHTML].
+    A plain div, not nz-typography: that is a component with a template of
+    its own, and replacing its content this way breaks hydration (NG0500).
+  -->
+  <div class="description" [innerHTML]="current.description"></div>
+} @else {
+  <app-not-found />
+}

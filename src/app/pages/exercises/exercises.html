@@ -1,0 +1,34 @@
+@if (open() !== false) {
+  <nav class="sidebar" aria-label="Exercises">
+    <ul id="exercise-menu" nz-menu nzMode="inline">
+      @for (chapter of chapters; track chapter.number) {
+        <li nz-menu-group [nzTitle]="'Chapter ' + chapter.number">
+          <ul>
+            @for (exercise of chapter.exercises; track exercise.id) {
+              <li nz-menu-item nzMatchRouter>
+                <a
+                  [routerLink]="[exercise.id]"
+                  class="link"
+                  (click)="sidebar.closeOnMobile()"
+                >
+                  <span>{{ exercise | exerciseName }}</span>
+
+                  @let status = statuses()[exercise.id];
+                  @if (status) {
+                    <app-status size="small" [color]="statusColors[status]">{{
+                      statusLabels[status]
+                    }}</app-status>
+                  }
+                </a>
+              </li>
+            }
+          </ul>
+        </li>
+      }
+    </ul>
+  </nav>
+}
+
+<section class="detail" appScrollTopOnNavigation>
+  <router-outlet />
+</section>

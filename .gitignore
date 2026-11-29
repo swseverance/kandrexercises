@@ -47,3 +47,4 @@ Thumbs.db
 /.wrangler
 .dev.vars
 /worker/worker-configuration.d.ts
+/worker/test-ids.json

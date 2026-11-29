@@ -4,11 +4,13 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideClientHydration } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
 import {
   GithubOutline,
   LoginOutline,
   LogoutOutline,
+  MenuFoldOutline,
+  MenuUnfoldOutline,
   MoonOutline,
   RightOutline,
   SunOutline,
@@ -20,7 +22,8 @@ import { routes } from './app.routes';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    // Resolved route data arrives as component inputs.
+    provideRouter(routes, withComponentInputBinding()),
     provideClientHydration(),
     provideHttpClient(withFetch()),
     provideNzConfig({
@@ -30,6 +33,8 @@ export const appConfig: ApplicationConfig = {
       GithubOutline,
       LoginOutline,
       LogoutOutline,
+      MenuFoldOutline,
+      MenuUnfoldOutline,
       MoonOutline,
       // nz-collapse's arrow.
       RightOutline,

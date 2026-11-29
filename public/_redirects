@@ -1,0 +1,9 @@
+# /exercises has no page of its own.
+/exercises /exercises/1-1 301
+
+# Exercises that have moved, old id to new. Add a line whenever an exercise
+# is renumbered or split, so old links and search results keep working.
+# Split into 1-13a (horizontal) and 1-13b (vertical).
+/exercises/1-13 /exercises/1-13a 301
+# Split into 3-2a (escape) and 3-2b (unescape).
+/exercises/3-2 /exercises/3-2a 301

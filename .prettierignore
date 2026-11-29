@@ -4,3 +4,4 @@
 .angular
 .wrangler
 /worker/worker-configuration.d.ts
+/worker/test-ids.json

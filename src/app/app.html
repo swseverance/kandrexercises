@@ -2,6 +2,29 @@
 
 <nz-layout>
   <nz-header>
+    @if (sidebar.present()) {
+      <!-- Unset (null) renders as open, matching the prerendered page and desktop. -->
+      @let sidebarOpen = sidebar.open() !== false;
+      <button
+        nz-button
+        nzType="text"
+        type="button"
+        class="sidebar-toggle ant-btn-icon-only"
+        [attr.aria-controls]="sidebarOpen ? 'exercise-menu' : null"
+        [attr.aria-expanded]="sidebarOpen"
+        [attr.aria-label]="sidebarOpen ? 'Hide exercises' : 'Show exercises'"
+        [nzTooltipTitle]="sidebarOpen ? 'Hide exercises' : 'Show exercises'"
+        nz-tooltip
+        (click)="sidebar.toggle()"
+      >
+        <span
+          nz-icon
+          [nzType]="sidebarOpen ? 'menu-fold' : 'menu-unfold'"
+          nzTheme="outline"
+        ></span>
+      </button>
+    }
+
     <a routerLink="/" class="title" aria-label="K&R Exercises">
       <strong>K&R Exercises</strong>
     </a>
@@ -70,7 +93,7 @@
     </span>
   </nz-header>
 
-  <nz-content>
+  <nz-content appScrollTopOnNavigation>
     <router-outlet />
   </nz-content>
 </nz-layout>
