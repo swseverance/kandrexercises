@@ -1,10 +1,8 @@
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DEFAULT_PROGRAM } from '../models/exercise';
 import { EXERCISE_METAS } from './chapters';
 import { LOADABLE_EXERCISE_IDS, loadExercise } from './load';
+
+// That every reference solution passes its tests is checked separately, by
+// scripts/test-solutions.ts: it needs the real compiler.
 
 // Tests are declared per exercise, so every exercise is loaded up front.
 const EXERCISES = await Promise.all(
@@ -29,21 +27,6 @@ describe('exercise list', () => {
     expect(await loadExercise('constructor')).toBeNull();
   });
 });
-
-// What only a Mac's compiler needs, so the solutions build here as they do
-// for the grader on Linux.
-const MACOS_FLAGS =
-  process.platform === 'darwin'
-    ? [
-        // The grader compiles with -std=c17, where glibc's headers leave
-        // out POSIX extras like getline that the book defines itself.
-        // macOS headers ignore -std for this, so ask them for plain ANSI C.
-        '-D_ANSI_SOURCE',
-        // macOS marks sprintf deprecated, in favour of snprintf. The book
-        // uses it, glibc doesn't warn, and a warning fails a solution.
-        '-Wno-deprecated-declarations',
-      ]
-    : [];
 
 describe('exercise test ids', () => {
   for (const exercise of EXERCISES) {
@@ -81,88 +64,6 @@ describe('exercise metadata', () => {
       expect(exercise.summary.trim()).not.toBe('');
       // Search results cut meta descriptions off at about this length.
       expect(exercise.summary.length).toBeLessThanOrEqual(160);
-    });
-  }
-});
-
-// Every solution an exercise has must pass that exercise's tests.
-const SOLUTIONS = EXERCISES.flatMap((exercise) => [
-  { exercise, name: `Exercise ${exercise.id}`, source: exercise.solution },
-  ...(exercise.laterSolution
-    ? [
-        {
-          exercise,
-          name: `Exercise ${exercise.id}, later solution`,
-          source: exercise.laterSolution,
-        },
-      ]
-    : []),
-]);
-
-describe('exercise solutions', () => {
-  for (const { exercise, name, source } of SOLUTIONS) {
-    describe(name, () => {
-      let binPath: string;
-      let dir: string;
-
-      beforeAll(() => {
-        dir = mkdtempSync(join(tmpdir(), 'kandrexercises-'));
-        writeFileSync(join(dir, 'main.c'), source);
-        binPath = join(dir, 'main');
-
-        const compile = spawnSync(
-          'gcc',
-          [
-            '-Wall',
-            '-std=c17',
-            '-fsanitize=address', // as the grader does
-            ...MACOS_FLAGS,
-            '-o',
-            binPath,
-            join(dir, 'main.c'),
-            '-lm', // as the grader does
-          ],
-          { encoding: 'utf8' },
-        );
-
-        // Warnings fail too: a reference solution should compile cleanly.
-        expect(compile.stderr).toBe('');
-        expect(compile.status).toBe(0);
-      });
-
-      afterAll(() => {
-        rmSync(dir, { recursive: true, force: true });
-      });
-
-      exercise.tests.forEach((test) => {
-        it(`passes test case ${test.id}`, () => {
-          // Like the grader: its own directory holding its files, and its
-          // program name as argv[0].
-          const cwd = join(dir, `${test.id}.d`);
-          mkdirSync(cwd);
-          for (const file of test.files ?? []) {
-            writeFileSync(join(cwd, file.name), file.content);
-          }
-
-          const result = spawnSync(binPath, test.args ?? [], {
-            argv0: test.program ?? DEFAULT_PROGRAM,
-            cwd,
-            input: test.stdin ?? '',
-            encoding: 'utf8',
-            timeout: 5000,
-            // As the grader does.
-            env: {
-              ...process.env,
-              ASAN_OPTIONS: 'detect_leaks=0:allocator_may_return_null=1',
-            },
-          });
-
-          expect(result.stdout).toBe(test.expectedStdout);
-          // As the grader requires; a memory error the sanitizer finds
-          // ends the run with another status.
-          expect(result.status).toBe(0);
-        });
-      });
     });
   }
 });

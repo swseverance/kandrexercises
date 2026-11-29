@@ -25,10 +25,16 @@
 <ul nz-typography>
   <li>Pick an exercise and write your solution in the editor.</li>
   <li>
-    Each submission is compiled with
-    <code>gcc -Wall -std=c17 -fsanitize=address -o main main.c -lm</code> and
-    run against tests that supply input, command-line arguments and files. The
-    sanitizer stops a run that reads or writes outside an array.
+    Each submission is compiled and run in your own browser, not on a server.
+    The compiler is Clang built for WebAssembly, run as
+    <code>clang -Wall -std=c17 -o main main.c -lm</code>. It is a large download
+    the first time, about 110 MB, and your browser keeps it after that.
+  </li>
+  <li>
+    Your program runs against tests that supply input, command-line arguments
+    and files. It runs as 32-bit WebAssembly, so <code>long</code> is 32 bits,
+    like <code>int</code>, and nothing stops a program that reads or writes
+    outside an array: it may carry on and even print the right answer.
   </li>
   <li>
     See which tests pass, exactly where your output differs, and your submission
@@ -98,7 +104,7 @@
     </thead>
     <tbody>
       @for (exercise of chapter.exercises; track exercise.id) {
-        @let counts = statsFor(exercise.id);
+        @let counts = store.statsOf(exercise.id);
         <tr>
           <td>
             <a [routerLink]="['/exercises', exercise.id]"
@@ -127,6 +133,10 @@
   <li>
     Angular, with every page built to static HTML ahead of time and served from
     Cloudflare's CDN
+  </li>
+  <li>
+    Clang compiled to WebAssembly and run by Wasmer, so your code is compiled
+    and run in your browser
   </li>
   <li>A Cloudflare Worker for the API</li>
   <li>Better Auth for sign-in with Google</li>

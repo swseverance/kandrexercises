@@ -1,43 +1,32 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NzMessageService } from 'ng-zorro-antd/message';
-import { of, throwError } from 'rxjs';
 import { EXERCISE_METAS } from '../../../exercises/chapters';
-import { TestStatus } from '../../../models/exercise-status';
-import { Auth, AuthUser } from '../../services/auth';
-import { Progress } from '../../services/progress';
 import { Sidebar } from '../../services/sidebar';
+import { ExerciseStore, ListedStatus } from '../../store/exercise-store';
 import { Exercises } from './exercises';
 
-/** `statuses` is what the request for progress answers with; an Error fails it. */
-async function render({
-  user = null,
-  statuses = {},
-}: {
-  user?: Pick<AuthUser, 'id'> | null;
-  statuses?: Record<string, TestStatus> | Error;
-} = {}) {
+async function render(statuses: Record<string, ListedStatus> = {}) {
   // jsdom doesn't implement matchMedia; this is a desktop-sized screen.
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
-  const auth = { user: signal(user) };
-  const message = { error: vi.fn() };
-  const getStatuses = vi.fn(() =>
-    statuses instanceof Error ? throwError(() => statuses) : of(statuses),
-  );
+  const listed = signal(statuses);
 
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: Auth, useValue: auth },
-      { provide: NzMessageService, useValue: message },
-      { provide: Progress, useValue: { getStatuses } },
+      {
+        provide: ExerciseStore,
+        useValue: {
+          statusOf: (id: string): ListedStatus =>
+            listed()[id] ?? 'indeterminate',
+        },
+      },
     ],
   });
 
   const fixture = TestBed.createComponent(Exercises);
   await fixture.whenStable();
-  return { fixture, auth, message, getStatuses };
+  return { fixture, root: fixture.nativeElement as HTMLElement, listed };
 }
 
 /** The status tag beside an exercise in the list, if it has one. */
@@ -48,13 +37,10 @@ function tag(root: HTMLElement, id: string): string | undefined {
 }
 
 describe('Exercises', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('lists every exercise, by chapter', async () => {
-    const root = (await render()).fixture.nativeElement as HTMLElement;
+    const { root } = await render();
 
     expect(root.querySelectorAll('.sidebar a').length).toBe(
       EXERCISE_METAS.length,
@@ -75,65 +61,34 @@ describe('Exercises', () => {
   });
 
   it('hides the list when the sidebar is closed', async () => {
-    const { fixture } = await render();
+    const { fixture, root } = await render();
 
     TestBed.inject(Sidebar).toggle();
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.querySelector('.sidebar')).toBeNull();
+    expect(root.querySelector('.sidebar')).toBeNull();
   });
 
-  it("doesn't ask for progress while signed out", async () => {
-    const { fixture, getStatuses } = await render();
-
-    expect(getStatuses).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('app-status')).toBeNull();
-  });
-
-  it('tags the exercises a signed-in user has a status for', async () => {
-    const { fixture } = await render({
-      user: { id: 'u1' },
-      statuses: { '1-1': 'passed', '1-2': 'failed' },
+  it("tags each exercise with the store's status for it", async () => {
+    const { root } = await render({
+      '1-1': 'passed',
+      '1-2': 'failed',
+      '1-3': 'pending',
     });
-    const root = fixture.nativeElement as HTMLElement;
 
     expect(tag(root, '1-1')).toBe('Passed');
     expect(tag(root, '1-2')).toBe('Failed');
-    expect(tag(root, '1-3')).toBeUndefined();
+    expect(tag(root, '1-3')).toBe('Pending');
+    // Nothing to say about this one yet.
+    expect(tag(root, '1-4')).toBeUndefined();
   });
 
-  it('loads progress on sign-in and clears it on sign-out', async () => {
-    const { fixture, auth, getStatuses } = await render({
-      statuses: { '1-1': 'passed' },
-    });
-    const root = fixture.nativeElement as HTMLElement;
+  it('follows a status as it changes', async () => {
+    const { fixture, root, listed } = await render({ '1-1': 'pending' });
 
-    auth.user.set({ id: 'u1' });
+    listed.set({ '1-1': 'passed' });
     await fixture.whenStable();
-    expect(getStatuses).toHaveBeenCalledTimes(1);
+
     expect(tag(root, '1-1')).toBe('Passed');
-
-    auth.user.set(null);
-    await fixture.whenStable();
-    expect(tag(root, '1-1')).toBeUndefined();
-  });
-
-  it("shows a message and logs when progress can't be loaded", async () => {
-    const consoleError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => undefined);
-    const failure = new Error('offline');
-
-    const { fixture, message } = await render({
-      user: { id: 'u1' },
-      statuses: failure,
-    });
-
-    expect(message.error).toHaveBeenCalledWith("Couldn't load your progress");
-    expect(consoleError).toHaveBeenCalledWith(
-      '[exercises] failed to load progress',
-      failure,
-    );
-    expect(fixture.nativeElement.querySelector('app-status')).toBeNull();
   });
 });

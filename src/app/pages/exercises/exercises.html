@@ -13,10 +13,10 @@
                 >
                   <span>{{ exercise | exerciseName }}</span>
 
-                  @let status = statuses()[exercise.id];
-                  @if (status) {
-                    <app-status size="small" [color]="statusColors[status]">{{
-                      statusLabels[status]
+                  @let tag = statusTags[store.statusOf(exercise.id)];
+                  @if (tag) {
+                    <app-status size="small" [color]="tag.color">{{
+                      tag.label
                     }}</app-status>
                   }
                 </a>

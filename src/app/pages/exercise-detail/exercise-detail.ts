@@ -2,7 +2,6 @@ import {
   afterNextRender,
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   input,
@@ -10,7 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzBadgeModule } from 'ng-zorro-antd/badge';
@@ -21,10 +20,7 @@ import { NzTabsModule } from 'ng-zorro-antd/tabs';
 import { DEFAULT_PROGRAM, ExerciseSource } from '../../../models/exercise';
 import { ExerciseStats as Stats } from '../../../models/exercise-stats';
 import { ExerciseSubmission } from '../../../models/exercise-submission';
-import {
-  ExerciseTestCase,
-  SubmissionResult,
-} from '../../../models/exercise-test-case';
+import { ExerciseTestCase } from '../../../models/exercise-test-case';
 import { CodeEditor } from '../../components/code-editor/code-editor';
 import { ExerciseDescription } from '../../components/exercise-description/exercise-description';
 import { ExerciseStats } from '../../components/exercise-stats/exercise-stats';
@@ -38,8 +34,8 @@ import { Auth } from '../../services/auth';
 import { DraftStore } from '../../services/draft-store';
 import { ExerciseRunner } from '../../services/exercise-runner';
 import { Seo } from '../../services/seo';
-import { Stats as StatsService } from '../../services/stats';
 import { Theme } from '../../services/theme';
+import { ExerciseStore } from '../../store/exercise-store';
 import { NotFound } from '../not-found/not-found';
 
 /** What the editor holds for an exercise nobody has written code for. */
@@ -76,7 +72,7 @@ export class ExerciseDetail {
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);
   private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly store = inject(ExerciseStore);
 
   protected readonly auth = inject(Auth);
   protected readonly theme = toSignal(inject(Theme).mode$, {
@@ -115,13 +111,11 @@ export class ExerciseDetail {
   });
 
   /**
-   * How the last submission to each exercise went, by exercise id. Kept
-   * across exercises, so coming back to one still shows its results.
+   * How this visit's latest submission to the exercise went. The store
+   * keeps it, so coming back to an exercise still shows its results.
    */
-  private readonly results = signal<Record<string, SubmissionResult>>({});
-
-  private readonly result = computed(
-    (): SubmissionResult | null => this.results()[this.exerciseId()] ?? null,
+  private readonly result = computed(() =>
+    this.store.resultOf(this.exerciseId()),
   );
 
   /** gcc's errors from the last submission; empty when it compiled. */
@@ -171,38 +165,23 @@ export class ExerciseDetail {
   /** The signed-in user's submissions, newest first. Nothing fills it yet. */
   protected readonly submissions = signal<ExerciseSubmission[]>([]);
 
-  /** Everyone's counts by exercise id; null until loaded, and if they can't be. */
-  private readonly allStats = signal<Record<string, Stats> | null>(null);
+  /** Everyone's counts for this exercise; null until loaded, and if they can't be. */
+  protected readonly stats = computed((): Stats | null =>
+    this.store.statsOf(this.exerciseId()),
+  );
 
-  /** This exercise's counts; one nobody has submitted counts as zero. */
-  protected readonly stats = computed((): Stats | null => {
-    const all = this.allStats();
-
-    return all && (all[this.exerciseId()] ?? { compiled: 0, passed: 0 });
-  });
-
-  protected readonly submitting = signal(false);
+  protected readonly submitting = this.store.submitting;
   /** The editor is read-only meanwhile, so the result can't overwrite typing. */
   protected readonly formatting = signal(false);
 
   constructor() {
     const seo = inject(Seo);
-    const stats = inject(StatsService);
 
     // Only runs in a browser. Pages are prerendered once at build time, so
     // counts baked into them would be out of date until the next deploy.
     afterNextRender(() => {
       this.hydrated.set(true);
-
-      stats
-        .getAll()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: (all) => this.allStats.set(all),
-          // The counts are an extra: the panel leaves them out.
-          error: (err) =>
-            console.error('[exercise] failed to load exercise stats', err),
-        });
+      this.store.loadStats();
     });
 
     // An effect: the component is reused when moving between exercises.
@@ -254,31 +233,11 @@ export class ExerciseDetail {
     }
   }
 
-  protected async onSubmit(): Promise<void> {
+  protected onSubmit(): void {
     const exercise = this.exercise();
 
-    if (!exercise || this.submitting()) return;
-
-    this.submitting.set(true);
-    const pending = this.message.info('Running Tests...', { nzDuration: 0 });
-
-    try {
-      const result = await this.runner.submit(exercise, this.currentCode());
-
-      // Null while running code isn't implemented: nothing ran.
-      if (result) {
-        this.results.update((results) => ({
-          ...results,
-          [exercise.id]: result,
-        }));
-        this.announce(result);
-      }
-    } catch (err) {
-      console.error('[exercise] submit failed', err);
-      this.message.error('Failed to Submit Exercise');
-    } finally {
-      this.message.remove(pending.messageId);
-      this.submitting.set(false);
+    if (exercise) {
+      void this.store.submit(exercise, this.currentCode());
     }
   }
 
@@ -301,22 +260,5 @@ export class ExerciseDetail {
   private setCode(code: string): void {
     this.code.set(code);
     this.drafts.set(this.exerciseId(), code);
-  }
-
-  private announce(result: SubmissionResult): void {
-    if (result.compilationError) {
-      this.message.error('Compilation Error');
-      return;
-    }
-
-    const statuses = this.tests().map((test) => test.status);
-    const passed = statuses.filter((status) => status === 'passed').length;
-    const failed = statuses.filter((status) => status === 'failed').length;
-
-    if (failed) {
-      this.message.error(`${failed}/${passed + failed} Tests Failed`);
-    } else {
-      this.message.success(`${passed}/${passed} Tests Passed`);
-    }
   }
 }

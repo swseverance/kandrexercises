@@ -25,15 +25,7 @@
 
 .code-actions {
   display: flex;
-  align-items: center;
   gap: 8px;
-}
-
-.compiler-download {
-  font-size: 12px;
-  color: var(--tc-muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
 // A phone has no room for it beside the tabs and Submit.

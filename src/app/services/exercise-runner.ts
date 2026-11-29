@@ -2,10 +2,17 @@ import { isPlatformBrowser } from '@angular/common';
 import { inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import type { Package, Sandbox, Wasmer } from '@wasmer/sdk/browser';
 import {
-  DEFAULT_PROGRAM,
-  ExerciseSource,
-  ExerciseTestCaseSource,
-} from '../../models/exercise';
+  commandName,
+  COMPILE_TIMEOUT_MS,
+  compileArgs,
+  COMPILER_PACKAGE,
+  OUTPUT_LIMIT_BYTES,
+  RUN_TIMEOUT_MS,
+  STARTUP_FILE,
+  STARTUP_SOURCE,
+  WORKSPACE,
+} from '../../exercises/toolchain';
+import { ExerciseSource, ExerciseTestCaseSource } from '../../models/exercise';
 import { SubmissionResult, TestResult } from '../../models/exercise-test-case';
 
 /**
@@ -14,37 +21,6 @@ import { SubmissionResult, TestResult } from '../../models/exercise-test-case';
  * module and worker script by their paths beside its own.
  */
 const SDK_URL = '/wasmer/dist/index.js';
-
-/** The C compiler, from Wasmer's registry. About 110 MB, cached by the browser. */
-const COMPILER_PACKAGE = 'clang/clang';
-
-/** As the old grader, plus what the WebAssembly target needs. */
-const COMPILE_FLAGS = [
-  '-Wall',
-  '-std=c17',
-  // The default stack is 64 KB, which ordinary recursion overflows.
-  '-Wl,-z,stack-size=8388608',
-];
-
-const COMPILE_TIMEOUT_MS = 60_000;
-/** Far more than a correct solution needs; a loop that never ends hits it. */
-const RUN_TIMEOUT_MS = 3_000;
-const OUTPUT_LIMIT_BYTES = 64 * 1024;
-
-const WORKSPACE = '/workspace';
-
-/**
- * Compiled into every submission. A program started in a directory can't
- * open files by relative path until it has called chdir itself, so this
- * does that before main runs.
- */
-const STARTUP_FILE = `${WORKSPACE}/kr_startup.c`;
-const STARTUP_SOURCE = `#include <unistd.h>
-__attribute__((constructor)) static void kr_startup(void) {
-  char cwd[4096];
-  if (getcwd(cwd, sizeof cwd)) chdir(cwd);
-}
-`;
 
 const decoder = new TextDecoder();
 
@@ -61,7 +37,10 @@ export type CompilerDownload = { percent: number | null };
 export class ExerciseRunner {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  /** Set while the compiler is being fetched, which the first submission waits for. */
+  /**
+   * Set while the compiler is being downloaded, which the first submission
+   * waits for. Not while it's read back from the browser's cache.
+   */
   readonly compilerDownload = signal<CompilerDownload | null>(null);
 
   private compiler?: Promise<{ wasmer: Wasmer; sandbox: Sandbox }>;
@@ -102,14 +81,7 @@ export class ExerciseRunner {
       await sandbox.fs.writeText(`${dir}/main.c`, code);
 
       const compiled = await sandbox
-        .command('clang', [
-          ...COMPILE_FLAGS,
-          `${dir}/main.c`,
-          STARTUP_FILE,
-          '-o',
-          `${dir}/main.wasm`,
-          '-lm',
-        ])
+        .command('clang', compileArgs(dir))
         .run({ check: false, timeoutMs: COMPILE_TIMEOUT_MS });
 
       // The compiler names the file by its full path; the user knows it as main.c.
@@ -180,16 +152,22 @@ export class ExerciseRunner {
     );
     const wasmer = new sdk.Wasmer();
 
-    this.compilerDownload.set({ percent: null });
-
     try {
       const sandbox = await wasmer.sandboxes.create({
         packages: [COMPILER_PACKAGE],
-        onPackageProgress: ({ download }) =>
-          this.compilerDownload.set({
-            percent:
-              download.percent == null ? null : Math.round(download.percent),
-          }),
+        // Only while bytes are arriving. After the first visit the compiler
+        // comes from the browser's cache, and nothing is downloaded.
+        onPackageProgress: ({ phase, download }) =>
+          this.compilerDownload.set(
+            phase === 'downloading' && download.downloadedBytes > 0
+              ? {
+                  percent:
+                    download.percent == null
+                      ? null
+                      : Math.round(download.percent),
+                }
+              : null,
+          ),
       });
 
       await sandbox.fs.writeText(STARTUP_FILE, STARTUP_SOURCE);
@@ -278,11 +256,3 @@ const NOT_RUN: TestResult = {
   stopReason: null,
   exitCode: null,
 };
-
-/**
- * The name a test's program runs under. Wasmer's command names can't hold a
- * path, so "./main" and "/usr/local/bin/upper" run as "main" and "upper".
- */
-function commandName(test: ExerciseTestCaseSource): string {
-  return (test.program ?? DEFAULT_PROGRAM).split('/').pop() || 'main';
-}

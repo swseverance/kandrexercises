@@ -102,16 +102,7 @@
           }
         },
         "test": {
-          "builder": "@angular/build:unit-test",
-          "options": {
-            "exclude": ["src/exercises/exercises.spec.ts"]
-          }
-        },
-        "test-exercises": {
-          "builder": "@angular/build:unit-test",
-          "options": {
-            "include": ["src/exercises/exercises.spec.ts"]
-          }
+          "builder": "@angular/build:unit-test"
         }
       }
     }

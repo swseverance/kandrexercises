@@ -6,14 +6,13 @@ import { CheckOutline, CopyOutline } from '@ant-design/icons-angular/icons';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalService } from 'ng-zorro-antd/modal';
-import { of, throwError } from 'rxjs';
 import { ExerciseSource } from '../../../models/exercise';
 import { ExerciseStats } from '../../../models/exercise-stats';
 import { SubmissionResult } from '../../../models/exercise-test-case';
 import { Auth, AuthUser } from '../../services/auth';
 import { DraftStore } from '../../services/draft-store';
 import { ExerciseRunner } from '../../services/exercise-runner';
-import { Stats } from '../../services/stats';
+import { ExerciseStore } from '../../store/exercise-store';
 import { ExerciseDetail, STARTER_CODE } from './exercise-detail';
 
 const EXERCISE: ExerciseSource = {
@@ -51,25 +50,29 @@ async function render(
   exercise: ExerciseSource | null,
   {
     user = null,
-    stats = {},
+    stats = null,
+    results = {},
     drafts = {},
   }: {
     user?: AuthUser | null;
-    stats?: Record<string, ExerciseStats> | Error;
+    stats?: Record<string, ExerciseStats> | null;
+    results?: Record<string, SubmissionResult>;
     drafts?: Record<string, string>;
   } = {},
 ) {
-  const message = {
-    info: vi.fn(() => ({ messageId: 'pending' })),
-    success: vi.fn(),
-    error: vi.fn(),
-    remove: vi.fn(),
-  };
+  const message = { error: vi.fn() };
   const modal = { confirm: vi.fn() };
   const runner = {
     compilerDownload: signal<{ percent: number | null } | null>(null),
     format: vi.fn(async (code: string) => code),
-    submit: vi.fn(async (): Promise<SubmissionResult | null> => null),
+  };
+  const store = {
+    results: signal(results),
+    submitting: signal(false),
+    submit: vi.fn(async () => undefined),
+    loadStats: vi.fn(),
+    resultOf: (id: string) => store.results()[id] ?? null,
+    statsOf: (id: string) => stats && (stats[id] ?? { compiled: 0, passed: 0 }),
   };
   const saved = new Map(Object.entries(drafts));
   const draftStore = {
@@ -86,17 +89,11 @@ async function render(
       { provide: NzMessageService, useValue: message },
       { provide: NzModalService, useValue: modal },
       { provide: ExerciseRunner, useValue: runner },
+      { provide: ExerciseStore, useValue: store },
       { provide: DraftStore, useValue: draftStore },
       {
         provide: Auth,
         useValue: { user: signal(user), known: signal(true), signIn: vi.fn() },
-      },
-      {
-        provide: Stats,
-        useValue: {
-          getAll: () =>
-            stats instanceof Error ? throwError(() => stats) : of(stats),
-        },
       },
     ],
   });
@@ -111,6 +108,7 @@ async function render(
     message,
     modal,
     runner,
+    store,
     draftStore,
   };
 }
@@ -173,28 +171,21 @@ describe('ExerciseDetail', () => {
     expect(testLabels(root)).toEqual(['—', '—']);
   });
 
-  it("shows everyone's counts for this exercise", async () => {
-    const { root } = await render(EXERCISE, {
+  it("shows everyone's counts for this exercise, and asks for them", async () => {
+    const { root, store } = await render(EXERCISE, {
       stats: { '1-13a': { compiled: 8, passed: 2 } },
     });
 
+    expect(store.loadStats).toHaveBeenCalledTimes(1);
     expect(root.querySelector('app-exercise-stats')?.textContent).toContain(
       '25%',
     );
   });
 
-  it("leaves the counts out and logs when they can't be loaded", async () => {
-    const consoleError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => undefined);
-
-    const { root, message } = await render(EXERCISE, {
-      stats: new Error('offline'),
-    });
+  it("leaves the counts out while there aren't any", async () => {
+    const { root } = await render(EXERCISE);
 
     expect(root.querySelector('app-exercise-stats')).toBeNull();
-    expect(consoleError).toHaveBeenCalled();
-    expect(message.error).not.toHaveBeenCalled();
   });
 
   it('suggests signing in to someone signed out, and not to someone signed in', async () => {
@@ -211,26 +202,26 @@ describe('ExerciseDetail', () => {
   });
 
   describe('code', () => {
-    it('starts from the starter code', async () => {
-      const { runner, root } = await render(EXERCISE);
+    it('submits the starter code to begin with', async () => {
+      const { store, root } = await render(EXERCISE);
 
       button(root, 'Submit').click();
 
-      expect(runner.submit).toHaveBeenCalledWith(EXERCISE, STARTER_CODE);
+      expect(store.submit).toHaveBeenCalledWith(EXERCISE, STARTER_CODE);
     });
 
     it('starts from what was last typed for the exercise in this browser', async () => {
-      const { runner, root } = await render(EXERCISE, {
+      const { store, root } = await render(EXERCISE, {
         drafts: { '1-13a': 'draft code' },
       });
 
       button(root, 'Submit').click();
 
-      expect(runner.submit).toHaveBeenCalledWith(EXERCISE, 'draft code');
+      expect(store.submit).toHaveBeenCalledWith(EXERCISE, 'draft code');
     });
 
     it("switches to the next exercise's own code", async () => {
-      const { fixture, runner, root } = await render(EXERCISE, {
+      const { fixture, store, root } = await render(EXERCISE, {
         drafts: { '1-13a': 'draft code' },
       });
 
@@ -238,120 +229,81 @@ describe('ExerciseDetail', () => {
       await fixture.whenStable();
       button(root, 'Submit').click();
 
-      expect(runner.submit).toHaveBeenCalledWith(OTHER, STARTER_CODE);
+      expect(store.submit).toHaveBeenCalledWith(OTHER, STARTER_CODE);
     });
   });
 
-  describe('submitting', () => {
-    it('changes nothing while running code is not implemented', async () => {
-      const { fixture, root, message } = await render(EXERCISE);
+  describe('results', () => {
+    const RESULT: SubmissionResult = {
+      compilationError: '',
+      compilerWarnings: '',
+      tests: {
+        aaaaaaaa: PASSED,
+        bbbbbbbb: { ...PASSED, status: 'failed', actualStdout: 'x' },
+      },
+    };
 
-      button(root, 'Submit').click();
-      await fixture.whenStable();
-
-      expect(testLabels(root)).toEqual(['—', '—']);
-      expect(message.remove).toHaveBeenCalledWith('pending');
-      expect(message.success).not.toHaveBeenCalled();
-      expect(message.error).not.toHaveBeenCalled();
-      expect(button(root, 'Submit').disabled).toBe(false);
-    });
-
-    it('shows how each test went and says so', async () => {
-      const { fixture, root, message, runner } = await render(EXERCISE);
-      runner.submit.mockResolvedValue({
-        compilationError: '',
-        compilerWarnings: '',
-        tests: {
-          aaaaaaaa: PASSED,
-          bbbbbbbb: { ...PASSED, status: 'failed', actualStdout: 'x' },
-        },
+    it("shows how each test went in the store's result for the exercise", async () => {
+      const { root } = await render(EXERCISE, {
+        results: { '1-13a': RESULT },
       });
 
-      button(root, 'Submit').click();
+      expect(testLabels(root)).toEqual(['Passed', 'Wrong Answer']);
+    });
+
+    it('shows a result as soon as the store has one', async () => {
+      const { fixture, root, store } = await render(EXERCISE);
+
+      store.results.set({ '1-13a': RESULT });
       await fixture.whenStable();
 
       expect(testLabels(root)).toEqual(['Passed', 'Wrong Answer']);
-      expect(message.error).toHaveBeenCalledWith('1/2 Tests Failed');
     });
 
-    it('says when every test passed', async () => {
-      const { fixture, root, message, runner } = await render(EXERCISE);
-      runner.submit.mockResolvedValue({
-        compilationError: '',
-        compilerWarnings: '',
-        tests: { aaaaaaaa: PASSED, bbbbbbbb: PASSED },
+    it("shows only this exercise's result", async () => {
+      const { fixture, root } = await render(EXERCISE, {
+        results: { '1-13a': RESULT },
       });
-
-      button(root, 'Submit').click();
-      await fixture.whenStable();
-
-      expect(message.success).toHaveBeenCalledWith('2/2 Tests Passed');
-    });
-
-    it('says when the code did not compile', async () => {
-      const { fixture, root, message, runner } = await render(EXERCISE);
-      runner.submit.mockResolvedValue({
-        compilationError: 'main.c:1: error',
-        compilerWarnings: '',
-        tests: {},
-      });
-
-      button(root, 'Submit').click();
-      await fixture.whenStable();
-
-      expect(message.error).toHaveBeenCalledWith('Compilation Error');
-    });
-
-    it("keeps an exercise's results when coming back to it", async () => {
-      const { fixture, root, runner } = await render(EXERCISE);
-      runner.submit.mockResolvedValue({
-        compilationError: '',
-        compilerWarnings: '',
-        tests: { aaaaaaaa: PASSED, bbbbbbbb: PASSED },
-      });
-      button(root, 'Submit').click();
-      await fixture.whenStable();
 
       fixture.componentRef.setInput('exercise', OTHER);
       await fixture.whenStable();
-      expect(testLabels(root)).toEqual(['—', '—']);
 
-      fixture.componentRef.setInput('exercise', EXERCISE);
-      await fixture.whenStable();
-      expect(testLabels(root)).toEqual(['Passed', 'Passed']);
+      expect(testLabels(root)).toEqual(['—', '—']);
     });
 
-    it('says so and logs when submitting fails', async () => {
-      const consoleError = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => undefined);
-      const { fixture, root, message, runner } = await render(EXERCISE);
-      runner.submit.mockRejectedValue(new Error('boom'));
+    it('disables Submit while a submission is running', async () => {
+      const { fixture, root, store } = await render(EXERCISE);
 
-      button(root, 'Submit').click();
+      store.submitting.set(true);
       await fixture.whenStable();
 
-      expect(message.error).toHaveBeenCalledWith('Failed to Submit Exercise');
-      expect(consoleError).toHaveBeenCalled();
-      expect(button(root, 'Submit').disabled).toBe(false);
+      expect(button(root, 'Submit').disabled).toBe(true);
     });
   });
 
-  it('shows how far along the compiler download is', async () => {
-    const { fixture, root, runner } = await render(EXERCISE);
-    expect(root.querySelector('.compiler-download')).toBeNull();
+  it('turns Submit into a disabled "Downloading compiler" while the compiler downloads', async () => {
+    const { fixture, root, runner, store } = await render(EXERCISE);
+    expect(button(root, 'Submit').disabled).toBe(false);
 
     runner.compilerDownload.set({ percent: 42 });
     await fixture.whenStable();
 
-    expect(root.querySelector('.compiler-download')?.textContent?.trim()).toBe(
-      'Downloading compiler 42%',
-    );
+    const downloading = button(root, 'Downloading compiler');
+    expect(downloading.disabled).toBe(true);
+    expect(downloading.classList).toContain('ant-btn-loading');
+    downloading.click();
+    expect(store.submit).not.toHaveBeenCalled();
+
+    runner.compilerDownload.set(null);
+    await fixture.whenStable();
+
+    expect(button(root, 'Submit').disabled).toBe(false);
   });
 
   describe('formatting', () => {
     it('puts the formatted code in the editor and saves it', async () => {
-      const { fixture, root, runner, draftStore } = await render(EXERCISE);
+      const { fixture, root, runner, store, draftStore } =
+        await render(EXERCISE);
       runner.format.mockResolvedValue('formatted');
 
       button(root, 'Format').click();
@@ -360,7 +312,7 @@ describe('ExerciseDetail', () => {
 
       expect(runner.format).toHaveBeenCalledWith(STARTER_CODE);
       expect(draftStore.set).toHaveBeenCalledWith('1-13a', 'formatted');
-      expect(runner.submit).toHaveBeenCalledWith(EXERCISE, 'formatted');
+      expect(store.submit).toHaveBeenCalledWith(EXERCISE, 'formatted');
     });
 
     it('says so and logs when formatting fails', async () => {

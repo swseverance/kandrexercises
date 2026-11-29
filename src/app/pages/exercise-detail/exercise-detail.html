@@ -1,6 +1,7 @@
 <!-- `this.`: the @let below takes the input's name. -->
 @let exercise = this.exercise();
 @let submissionPending = submitting();
+@let downloadingCompiler = runner.compilerDownload() !== null;
 
 <!-- The resolver gives null when the URL names no exercise. -->
 @if (!exercise) {
@@ -19,23 +20,19 @@
 
   <ng-template #submit>
     <div class="code-actions">
-      <!-- The first submission waits for the compiler to arrive. -->
-      @if (runner.compilerDownload(); as download) {
-        <span class="compiler-download" role="status">
-          Downloading compiler{{
-            download.percent === null ? '…' : ' ' + download.percent + '%'
-          }}
-        </span>
-      }
-
+      <!-- Nothing can be submitted until the compiler has arrived, which
+           only takes time on a first visit. -->
       <button
         nz-button
         nzType="primary"
         type="button"
-        [disabled]="submissionPending || selectedTabIndex() !== 0"
+        [nzLoading]="downloadingCompiler"
+        [disabled]="
+          downloadingCompiler || submissionPending || selectedTabIndex() !== 0
+        "
         (click)="onSubmit()"
       >
-        Submit
+        {{ downloadingCompiler ? 'Downloading compiler' : 'Submit' }}
       </button>
       <button
         class="format-button"

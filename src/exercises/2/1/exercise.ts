@@ -11,7 +11,9 @@ export const exercise: ExerciseSource = {
   solution,
   tests: [
     {
-      id: 'c81e429d',
+      // Programs are compiled for WebAssembly, where long is 32 bits. A new
+      // id, since results are saved against it and the answer has changed.
+      id: '1cdff57f',
       expectedStdout:
         'signed char -128 127\n' +
         'unsigned char 0 255\n' +
@@ -19,8 +21,8 @@ export const exercise: ExerciseSource = {
         'unsigned short 0 65535\n' +
         'signed int -2147483648 2147483647\n' +
         'unsigned int 0 4294967295\n' +
-        'signed long -9223372036854775808 9223372036854775807\n' +
-        'unsigned long 0 18446744073709551615\n',
+        'signed long -2147483648 2147483647\n' +
+        'unsigned long 0 4294967295\n',
     },
   ],
 };
