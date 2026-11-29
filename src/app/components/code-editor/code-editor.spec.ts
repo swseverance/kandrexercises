@@ -95,3 +95,13 @@ describe('CodeEditor', () => {
     expect(editor.getCode()).toBe('typed in 1-1');
   });
 });
+
+describe('the test environment', () => {
+  // See src/test-setup.ts: without these the editor logs errors here.
+  it('has the Range methods the editor measures text with', () => {
+    const range = document.createRange();
+
+    expect(range.getClientRects()).toHaveLength(0);
+    expect(range.getBoundingClientRect().width).toBe(0);
+  });
+});
