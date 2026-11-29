@@ -35,6 +35,11 @@
     like <code>int</code>.
   </li>
   <li>
+    A program that indexes past the end of an array, follows a null pointer or
+    recurses too deep is stopped, and the test is marked Crashed. Not every such
+    mistake can be caught: one made through a pointer may go unnoticed.
+  </li>
+  <li>
     See which tests pass, exactly where your output differs, and your submission
     history.
   </li>
@@ -72,6 +77,17 @@
       stuck in a loop that never ends. A common cause is a loop that waits for a
       particular character, such as a newline, and never checks for
       <code>EOF</code>: when the input runs out first, it keeps going forever.
+    </p>
+  </nz-collapse-panel>
+
+  <nz-collapse-panel nzHeader="Why does a test say Crashed?">
+    <p nz-typography>
+      Your program was stopped for using memory it must not. The usual causes
+      are an array index that is out of bounds, such as writing to
+      <code>s[i]</code> without checking <code>i</code> against the size of
+      <code>s</code>; a pointer that is <code>NULL</code> or was never set; and
+      recursion that never reaches its end. What the program had printed before
+      it crashed is not shown.
     </p>
   </nz-collapse-panel>
 </nz-collapse>

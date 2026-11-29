@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { EXERCISE_METAS } from '../../../exercises/chapters';
 import { Sidebar } from '../../services/sidebar';
 import { ExerciseStore, ListedStatus } from '../../store/exercise-store';
@@ -13,7 +13,8 @@ async function render(statuses: Record<string, ListedStatus> = {}) {
 
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([]),
+      // Any exercise id leads somewhere, so its link can be the current one.
+      provideRouter([{ path: ':id', children: [] }]),
       {
         provide: ExerciseStore,
         useValue: {
@@ -49,6 +50,17 @@ describe('Exercises', () => {
       'Exercise 1-1',
     );
     expect(root.querySelector('.sidebar a')?.getAttribute('href')).toBe('/1-1');
+  });
+
+  it('marks the open exercise as the current page', async () => {
+    const { fixture, root } = await render();
+
+    await TestBed.inject(Router).navigateByUrl('/1-2');
+    await fixture.whenStable();
+
+    const current = root.querySelectorAll('[aria-current="page"]');
+    expect(current).toHaveLength(1);
+    expect(current[0].textContent).toContain('1-2');
   });
 
   it('tells the header there is a sidebar while it is shown', async () => {

@@ -24,3 +24,8 @@ if (typeof Range !== 'undefined') {
 if (typeof Element !== 'undefined') {
   Element.prototype.scrollTo ??= () => undefined;
 }
+
+// Nor into view: the exercise list keeps the open exercise in sight.
+if (typeof Element !== 'undefined') {
+  Element.prototype.scrollIntoView ??= () => undefined;
+}

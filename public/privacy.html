@@ -11,6 +11,17 @@
     <link rel="canonical" href="https://kandrexercises.com/privacy" />
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <script>
+      // The app keeps its light or dark choice here; follow it.
+      try {
+        var theme = localStorage.getItem('kandrexercises-theme');
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.setAttribute('data-theme', theme);
+        }
+      } catch (e) {
+        // Site data is blocked: the system's preference applies.
+      }
+    </script>
     <style>
       :root {
         color-scheme: light dark;
@@ -20,8 +31,21 @@
         --rule: #e5e5e5;
         --link: #1668dc;
       }
+      /* The theme chosen in the app, if one was (see the script below);
+         otherwise the system's. */
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --text: #e6e6e6;
+        --muted: #a3a3a3;
+        --background: #141414;
+        --rule: #303030;
+        --link: #65a9f3;
+      }
       @media (prefers-color-scheme: dark) {
-        :root {
+        :root:not([data-theme]) {
           --text: #e6e6e6;
           --muted: #a3a3a3;
           --background: #141414;

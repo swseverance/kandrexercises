@@ -76,6 +76,12 @@ describe('CodeEditor', () => {
     expect(editor.getCode()).toBe('code for 1-2');
   });
 
+  it('has a name for screen readers', async () => {
+    const { view } = await render();
+
+    expect(view.contentDOM.getAttribute('aria-label')).toBe('Code');
+  });
+
   it('blocks edits but keeps text selectable when readonly', async () => {
     const { view, setReadonly } = await render();
 

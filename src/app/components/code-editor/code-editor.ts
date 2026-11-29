@@ -77,6 +77,9 @@ export class CodeEditor implements AfterViewInit, OnChanges, OnDestroy {
 
   @Input() language: 'cpp' | 'text' = 'cpp';
 
+  /** What a screen reader calls the editor. */
+  @Input() label = 'Code';
+
   /**
    * Identifies the document being edited (e.g. the exercise id). Changing it
    * starts a fresh editor state, so switching documents always shows the new
@@ -112,6 +115,7 @@ export class CodeEditor implements AfterViewInit, OnChanges, OnDestroy {
         indentUnit.of('  '),
         this.language === 'cpp' ? cpp() : [],
         editorStyles,
+        EditorView.contentAttributes.of({ 'aria-label': this.label }),
         EditorView.updateListener.of((update) => {
           const isUserInput = update.transactions.some(
             (tr) => tr.annotation(Transaction.userEvent) !== undefined,

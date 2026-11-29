@@ -248,11 +248,13 @@ export class ExerciseRunner {
     }
 
     const actualStdout = decoder.decode(output.stdout.bytes);
+    // Too much output first: a program printing without end also runs out
+    // of time, and the output is the more telling of the two.
     const stopReason =
-      output.reason === 'timeout'
-        ? 'timeout'
-        : output.stdout.truncated || output.stderr.truncated
-          ? 'outputLimit'
+      output.stdout.truncated || output.stderr.truncated
+        ? 'outputLimit'
+        : output.reason === 'timeout'
+          ? 'timeout'
           : null;
 
     return {

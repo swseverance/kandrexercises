@@ -106,6 +106,7 @@
               <app-code-editor
                 [docId]="exercise.id"
                 [code]="code()"
+                label="Your code"
                 [theme]="theme()"
                 [readonly]="formatting()"
                 (codeChange)="onCodeChange($event)"
@@ -119,6 +120,7 @@
               <app-code-editor
                 [docId]="exercise.id"
                 [code]="compilerOutput()"
+                label="Compiler output"
                 [theme]="theme()"
                 [readonly]="true"
                 language="text"
@@ -137,6 +139,7 @@
                 <app-code-editor
                   [docId]="exercise.id"
                   [code]="solution()"
+                  label="Reference solution"
                   [theme]="theme()"
                   [readonly]="true"
                   [loading]="exerciseLoading()"

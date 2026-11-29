@@ -7,7 +7,11 @@
             @for (exercise of chapter.exercises; track exercise.id) {
               <li nz-menu-item nzMatchRouter>
                 <a
+                  #link
                   [routerLink]="[exercise.id]"
+                  routerLinkActive
+                  ariaCurrentWhenActive="page"
+                  (isActiveChange)="$event && keepInView(link)"
                   class="link"
                   (click)="sidebar.closeOnMobile()"
                 >
