@@ -1,3 +1,4 @@
+import { provideHttpClient, withFetch } from '@angular/common/http';
 import {
   ApplicationConfig,
   provideBrowserGlobalErrorListeners,
@@ -9,6 +10,7 @@ import {
   LoginOutline,
   LogoutOutline,
   MoonOutline,
+  RightOutline,
   SunOutline,
 } from '@ant-design/icons-angular/icons';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
@@ -19,11 +21,14 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
     provideClientHydration(),
+    provideHttpClient(withFetch()),
     provideNzIcons([
       GithubOutline,
       LoginOutline,
       LogoutOutline,
       MoonOutline,
+      // nz-collapse's arrow.
+      RightOutline,
       SunOutline,
     ]),
   ],

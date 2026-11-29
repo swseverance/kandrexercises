@@ -7,6 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "test:exercises": "ng run kandrexercises:test-exercises --watch=false",
     "deploy": "ng build && wrangler deploy",
     "prepare": "husky",
     "format": "prettier --write .",
@@ -28,6 +29,7 @@
     "@angular/router": "^22.1.0",
     "@angular/ssr": "^22.1.7",
     "better-auth": "^1.7.27",
+    "marked": "^18.2.1",
     "ng-zorro-antd": "^22.2.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"

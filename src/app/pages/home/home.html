@@ -1,0 +1,135 @@
+<h1 nz-typography>K&amp;R Exercises</h1>
+
+<p nz-typography>
+  Work through every exercise in <em>The C Programming Language</em> without
+  leaving your browser. Write your solution, submit it, and it's compiled and
+  run against a set of tests, with any difference from the expected output
+  highlighted line by line. When you're stuck, compare with a reference
+  solution.
+</p>
+
+<a nz-button nzType="primary" routerLink="/exercises">Begin the exercises</a>
+
+<h2 nz-typography>Why K&amp;R</h2>
+
+<p nz-typography>
+  Written by Brian Kernighan and Dennis Ritchie, the creator of C,
+  <em>The C Programming Language</em> is one of the most celebrated programming
+  books ever written. It's short and precise, and it's known for its exercises:
+  they build directly on the text, leave the edge cases to you, and are famously
+  challenging. Solving them is one of the best ways to really learn C.
+</p>
+
+<h2 nz-typography>How it works</h2>
+
+<ul nz-typography>
+  <li>Pick an exercise and write your solution in the editor.</li>
+  <li>
+    Each submission is compiled with
+    <code>gcc -Wall -std=c17 -fsanitize=address -o main main.c -lm</code> and
+    run against tests that supply input, command-line arguments and files. The
+    sanitizer stops a run that reads or writes outside an array.
+  </li>
+  <li>
+    See which tests pass, exactly where your output differs, and your submission
+    history.
+  </li>
+</ul>
+
+<h2 nz-typography>Questions</h2>
+
+<!-- One panel per question; only the first starts open. -->
+<nz-collapse class="questions">
+  <nz-collapse-panel
+    nzHeader="My solution passed a few days ago, and now the sidebar doesn't show it as passing. What happened?"
+    [nzActive]="true"
+  >
+    <p nz-typography>
+      We added tests to that exercise. An exercise only counts as passing once
+      your code has run against every one of its tests, and it hasn't run
+      against the new ones yet. Your code is still saved: open the exercise and
+      submit it again to see whether it passes them too.
+    </p>
+  </nz-collapse-panel>
+
+  <nz-collapse-panel nzHeader="Do I need to sign in?">
+    <p nz-typography>
+      No. Signed out, you can write code, submit it and see the test results,
+      and the code you're working on is kept in this browser. Nothing is saved
+      on our side, though: sign in with Google to keep your code, your results,
+      your progress in the sidebar and your submission history, on any device.
+    </p>
+  </nz-collapse-panel>
+
+  <nz-collapse-panel nzHeader="Why does a test say Time Limit Exceeded?">
+    <p nz-typography>
+      Each test gives your program a short time to finish, far more than a
+      correct solution needs. A program that hits the limit is almost always
+      stuck in a loop that never ends. A common cause is a loop that waits for a
+      particular character, such as a newline, and never checks for
+      <code>EOF</code>: when the input runs out first, it keeps going forever.
+    </p>
+  </nz-collapse-panel>
+</nz-collapse>
+
+<h2 nz-typography>All exercises</h2>
+
+<p class="counts-note" nz-typography>
+  The counts are for everyone: submissions that compiled, and how many of them
+  passed every test.
+</p>
+
+@for (chapter of chapters; track chapter.number) {
+  <h3 nz-typography>
+    Chapter {{ chapter.number }}: {{ chapterTitles[chapter.number] }}
+  </h3>
+
+  <!-- A plain table, not nz-table: its content projection breaks
+       hydration inside this @for ("Cannot read properties of null
+       (reading 'flags')"), leaving only the first chapter rendered. -->
+  <table class="chapter">
+    <thead>
+      <tr>
+        <th>Exercise</th>
+        <th class="count">Accepted</th>
+        <th class="count">Submitted</th>
+        <th class="count">Percentage</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (exercise of chapter.exercises; track exercise.id) {
+        @let counts = stats.of(exercise.id);
+        <tr>
+          <td>
+            <a [routerLink]="['/exercises', exercise.id]"
+              >{{ exercise | exerciseName }}: {{ exercise.title }}</a
+            >
+          </td>
+          <!-- A dash until the counts load, and if they can't be. -->
+          <td class="count">
+            {{ counts ? (counts.passed | number) : '–' }}
+          </td>
+          <td class="count">
+            {{ counts ? (counts.compiled | number) : '–' }}
+          </td>
+          <td class="count">
+            {{ counts | passRate }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
+
+<h2 nz-typography>Architecture</h2>
+
+<ul nz-typography>
+  <li>
+    Angular, with every page built to static HTML ahead of time and served from
+    Cloudflare's CDN
+  </li>
+  <li>A Cloudflare Worker for the API</li>
+  <li>Better Auth for sign-in with Google</li>
+  <li>Cloudflare D1 for accounts and the submission counts above</li>
+  <li>NG-Zorro for UI components</li>
+</ul>
