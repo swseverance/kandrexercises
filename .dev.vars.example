@@ -1,0 +1,8 @@
+# Local-only values for `wrangler dev`. Copy to .dev.vars and fill in.
+# Generate with: openssl rand -base64 32
+BETTER_AUTH_SECRET=
+# ng serve proxies /api to the Worker, so the browser sees port 4200.
+BETTER_AUTH_URL=http://localhost:4200
+# From a Google OAuth client; sign-in is disabled while these are empty.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

@@ -45,3 +45,5 @@ Thumbs.db
 
 # Cloudflare
 /.wrangler
+.dev.vars
+/worker/worker-configuration.d.ts

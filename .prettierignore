@@ -3,3 +3,4 @@
 /coverage
 .angular
 .wrangler
+/worker/worker-configuration.d.ts

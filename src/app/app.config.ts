@@ -6,6 +6,8 @@ import { provideClientHydration } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import {
   GithubOutline,
+  LoginOutline,
+  LogoutOutline,
   MoonOutline,
   SunOutline,
 } from '@ant-design/icons-angular/icons';
@@ -17,6 +19,12 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
     provideClientHydration(),
-    provideNzIcons([GithubOutline, MoonOutline, SunOutline]),
+    provideNzIcons([
+      GithubOutline,
+      LoginOutline,
+      LogoutOutline,
+      MoonOutline,
+      SunOutline,
+    ]),
   ],
 };

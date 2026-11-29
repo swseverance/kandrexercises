@@ -9,7 +9,12 @@
     "test": "ng test",
     "deploy": "ng build && wrangler deploy",
     "prepare": "husky",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "start:api": "wrangler dev",
+    "auth:migration": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-auth-migration.mts",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "typecheck:worker": "wrangler types worker/worker-configuration.d.ts && tsc -p worker"
   },
   "private": true,
   "packageManager": "npm@11.19.0",
@@ -22,6 +27,7 @@
     "@angular/platform-server": "^22.1.0",
     "@angular/router": "^22.1.0",
     "@angular/ssr": "^22.1.7",
+    "better-auth": "^1.7.27",
     "ng-zorro-antd": "^22.2.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"

@@ -5,6 +5,7 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzLayoutModule } from 'ng-zorro-antd/layout';
 import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
+import { Auth } from './services/auth';
 import { Theme } from './services/theme';
 
 @Component({
@@ -22,5 +23,6 @@ import { Theme } from './services/theme';
   templateUrl: './app.html',
 })
 export class App {
+  protected readonly auth = inject(Auth);
   protected readonly theme = inject(Theme);
 }
