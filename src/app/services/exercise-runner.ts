@@ -7,7 +7,10 @@ import {
   compileArgs,
   COMPILER_PACKAGE,
   OUTPUT_LIMIT_BYTES,
+  prelude,
+  preludeFile,
   RUN_TIMEOUT_MS,
+  runEnv,
   STARTUP_FILE,
   STARTUP_SOURCE,
   WORKSPACE,
@@ -80,8 +83,12 @@ export class ExerciseRunner {
       await sandbox.fs.mkdir(dir, { recursive: true });
       await sandbox.fs.writeText(`${dir}/main.c`, code);
 
+      // Most programs need none; see `prelude`.
+      const before = prelude(code);
+      if (before) await sandbox.fs.writeText(preludeFile(dir), before);
+
       const compiled = await sandbox
-        .command('clang', compileArgs(dir))
+        .command('clang', compileArgs(dir, before !== null))
         .run({ check: false, timeoutMs: COMPILE_TIMEOUT_MS });
 
       // The compiler names the file by its full path; the user knows it as main.c.
@@ -218,7 +225,10 @@ export class ExerciseRunner {
     }
 
     const output = await sandbox
-      .command(program.command(commandName(test)), test.args ?? [], { cwd })
+      .command(program.command(commandName(test)), test.args ?? [], {
+        cwd,
+        env: runEnv(test),
+      })
       .run({
         check: false,
         stdin: test.stdin ?? '',

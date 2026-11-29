@@ -1,4 +1,5 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
@@ -33,6 +34,22 @@ const ASCII = Array.from({ length: 128 }, (_, i) => String.fromCharCode(i))
   .filter((ch) => ch !== '\n')
   .join('')
   .repeat(3);
+
+/**
+ * Three lines that run a little past 40 columns, mixing graphic characters
+ * with ones that print as four, so the break falls differently on each:
+ * before a plain character, before a \xhh, and with one exactly filling
+ * the line.
+ */
+function stress(seed: number) {
+  const r = random(seed);
+  const stdin =
+    Array.from({ length: 3 }, () =>
+      r.text('abc  \t\r\x01\x7f', r.between(24, 44)),
+    ).join('\n') + (r.oneIn(2) ? '\n' : '');
+
+  return { stdin, expectedStdout: visible(stdin) };
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -93,12 +110,22 @@ export const exercise: ExerciseSource = {
     { id: '70c458f7', stdin: '\n\na\n', expectedStdout: '\n\na\n' },
     // A last line with no newline.
     { id: 'f885c9fc', stdin: 'ab\t', expectedStdout: 'ab\\x09' },
-    // A 1000-character line.
+    // A \xhh that exactly fills the line, then one more.
     {
-      id: '82f5b89c',
-      stdin: 'abcdefghij'.repeat(100) + '\n',
-      expectedStdout: visible('abcdefghij'.repeat(100) + '\n'),
+      id: '5b30d8f6',
+      stdin: 'x'.repeat(32) + '\t\t\t\n',
+      expectedStdout: 'x'.repeat(32) + '\\x09\\x09\n\\x09\n',
     },
+    // A long line breaks every 40 columns, and a new line starts the count again.
+    {
+      id: 'c41e6a09',
+      stdin: 'y'.repeat(85) + '\n' + 'z'.repeat(41) + '\n',
+      expectedStdout: visible('y'.repeat(85) + '\n' + 'z'.repeat(41) + '\n'),
+    },
+    // Random lines around the limit.
+    { id: '2d97f1b4', ...stress(7021) },
+    { id: 'a60c8e53', ...stress(7022) },
+    { id: '8f14b7d2', ...stress(7023) },
     // Every ASCII character.
     {
       id: 'a1d5f32d',

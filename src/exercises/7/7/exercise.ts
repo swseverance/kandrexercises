@@ -1,4 +1,5 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
@@ -9,10 +10,50 @@ const POEM =
   'Would not we shatter it to bits -- and then\n' +
   "Re-mould it nearer to the Heart's Desire!\n";
 
-// 1000 lines, every tenth one matching.
-const LINES = Array.from({ length: 1000 }, (_, i) =>
-  (i + 1) % 10 === 0 ? `match ${i + 1}` : `line ${i + 1}`,
-);
+type File = { name: string; content: string };
+
+/** What find prints for these options, pattern and files. */
+function find(options: string, pattern: string, files: File[]): string {
+  const except = options.includes('x');
+  const number = options.includes('n');
+
+  return files
+    .flatMap(({ name, content }) =>
+      (content === '' ? [] : content.replace(/\n$/, '').split('\n'))
+        .map((line, i) => ({ line, n: i + 1 }))
+        .filter(({ line }) => line.includes(pattern) !== except)
+        .map(({ line, n }) => `${name}:${number ? `${n}:` : ''}${line}\n`),
+    )
+    .join('');
+}
+
+/**
+ * A random test: two files of five short lines over two letters and a
+ * blank, some of them empty, searched for a two-character pattern with a
+ * random choice of options.
+ */
+function stress(seed: number) {
+  const r = random(seed);
+  const files = ['one.txt', 'two.txt'].map((name) => ({
+    name,
+    content:
+      Array.from({ length: 5 }, () =>
+        r.oneIn(5) ? '' : r.text('ab ', r.between(1, 5)),
+      ).join('\n') + (r.oneIn(2) ? '\n' : 'b'),
+  }));
+  const options = r.pick(['', 'n', 'x', 'xn', 'nx']);
+  const pattern = r.pick(['ab', 'a ', 'ba', 'bb']);
+
+  return {
+    args: [
+      ...(options ? [`-${options}`] : []),
+      pattern,
+      ...files.map((f) => f.name),
+    ],
+    files,
+    expectedStdout: find(options, pattern, files),
+  };
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -109,17 +150,32 @@ export const exercise: ExerciseSource = {
       ],
       expectedStdout: 'a.txt:x\n',
     },
-    // 1000 lines.
+    // A blank line doesn't match, so -x prints it, as a line of its own.
     {
-      id: '54fbe29b',
-      args: ['-n', 'match', 'big.txt'],
-      files: [
-        { name: 'big.txt', content: LINES.map((l) => `${l}\n`).join('') },
-      ],
-      expectedStdout: LINES.map((line, i) => ({ line, n: i + 1 }))
-        .filter(({ line }) => line.startsWith('match'))
-        .map(({ line, n }) => `big.txt:${n}:${line}\n`)
-        .join(''),
+      id: '5c0e8a73',
+      args: ['-x', 'a', 'f.txt'],
+      files: [{ name: 'f.txt', content: 'a\n\nb\n\n' }],
+      expectedStdout: 'f.txt:\nf.txt:b\nf.txt:\n',
     },
+    // The pattern at the start, at the end, and as the whole line; a
+    // capital doesn't match.
+    {
+      id: 'e17d42b6',
+      args: ['-n', 'cat', 'f.txt'],
+      files: [{ name: 'f.txt', content: 'cat one\ntwo cat\ncat\nCat\nca t\n' }],
+      expectedStdout: 'f.txt:1:cat one\nf.txt:2:two cat\nf.txt:3:cat\n',
+    },
+    // -x and -n as separate options, reading the standard input.
+    {
+      id: '938b6fd0',
+      args: ['-x', '-n', 'a'],
+      stdin: 'a\nb\nab\nc',
+      expectedStdout: '2:b\n4:c\n',
+    },
+    // Random files, patterns and options.
+    { id: '2d4a7c91', ...stress(7071) },
+    { id: 'f60b1e35', ...stress(7072) },
+    { id: '87c3d9a4', ...stress(7073) },
+    { id: '1b95e06f', ...stress(7074) },
   ],
 };

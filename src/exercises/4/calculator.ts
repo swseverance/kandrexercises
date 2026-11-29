@@ -14,6 +14,8 @@
  * only subtle parts are number parsing (`cAtof`) and formatting (`formatG`).
  */
 
+import { random } from '../utils';
+
 const MAXVAL = 100; // stack depth, as in main.c
 const MAXOP = 100; // token buffer size, as in main.c
 
@@ -337,4 +339,47 @@ export function runCalculator(
   options: CalculatorOptions = {},
 ): string {
   return new Calculator(input, options).run();
+}
+
+/**
+ * Five short lines for the calculator as the book has it (no extensions),
+ * aimed at how it reads its input: numbers with and without an integer or
+ * fraction part, operators straight after operands, runs of blanks and
+ * tabs. One line divides by zero and one uses a command it doesn't know,
+ * so the error paths run with values still on the stack.
+ */
+export function baseCalculatorStress(seed: number, spaced = false): string {
+  const r = random(seed);
+  const number = (): string =>
+    r.pick([
+      () => `${r.below(50)}`,
+      () => `${r.below(10)}.${r.below(100)}`,
+      () => `.${r.between(1, 99)}`,
+      () => `${r.below(20)}.`,
+    ])();
+  const gap = (): string => r.pick([' ', ' ', '  ', '\t', ' \t']);
+  // `spaced`: for a calculator whose tokens are always parted by blanks.
+  const glue = (): string => (spaced ? gap() : r.pick(['', '', ' ']));
+  // `first (operand op)+`, which never empties the stack.
+  const expression = (operators: string, steps = r.between(1, 4)): string => {
+    let line = glue() + number();
+    for (let i = 0; i < steps; i++) {
+      line += gap() + number() + glue() + r.pick(operators);
+    }
+    return line + glue();
+  };
+
+  return (
+    r
+      .shuffle([
+        expression('+-*/'),
+        expression('+-*'),
+        expression('+*/'),
+        // A zero divisor: the dividend stays, and is then used.
+        `${number()}${gap()}0${glue()}/${glue()}${number()}${glue()}+`,
+        // An unknown command in the middle of an expression.
+        `${number()}${gap()}${number()}${glue()}${r.pick('^&?')}${glue()}*`,
+      ])
+      .join('\n') + '\n'
+  );
 }

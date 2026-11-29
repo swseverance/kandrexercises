@@ -1,11 +1,54 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
+import {
+  declarator,
+  described,
+  randomModifiers,
+  randomName,
+  randomType,
+  respaced,
+} from '../dcl-model';
 import dcl from '../dcl.md' with { type: 'text' };
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
 
-// 150 pairs of a bad line, missing its ], and a good one.
-const PAIRS = Array.from({ length: 150 }, (_, k) => k + 1);
+/**
+ * Ten random declarations, every other one spoiled in a way that has to be
+ * reported as an error, without upsetting the good line after it. The good
+ * ones have their blanks varied and, now and then, parentheses they don't
+ * need.
+ */
+const STRESS = ((r = random(5181)) =>
+  Array.from({ length: 10 }, (_, i) => {
+    const type = randomType(r);
+    const name = randomName(r);
+    const modifiers = randomModifiers(r, 4);
+    let text = declarator(name, modifiers);
+
+    if (i % 2 === 0) {
+      if (r.oneIn(3)) text = `(${text})`;
+      return {
+        line: respaced(r, `${type} ${text}`),
+        output: described(name, modifiers, type),
+      };
+    }
+
+    const spoiled = r.pick([
+      // An unmatched parenthesis or bracket.
+      () => `${type} (${text}`,
+      () => `${type} ${text})`,
+      () => `${type} ${text}[5`,
+      // No name, or two.
+      () => `${type} ${declarator('', modifiers) || '*'}`,
+      () => `${type} ${text} ${name}`,
+      // Something that isn't a data type.
+      () => `7 ${text}`,
+      () => `* ${text}`,
+    ])();
+
+    return { line: spoiled, output: 'syntax error\n' };
+  }))();
 
 // x wrapped in 40 levels of (* ... ).
 const DEEP = 'int ' + '(*'.repeat(40) + 'x' + ')'.repeat(40) + '\n';
@@ -86,13 +129,34 @@ export const exercise: ExerciseSource = {
       stdin: 'int x\nint (',
       expectedStdout: 'x:  int\nsyntax error\n',
     },
-    // 300 lines, every other one bad.
+    // No blanks between the tokens.
     {
-      id: '1aab4283',
-      stdin: PAIRS.map((k) => `int a${k}[5\nint *a${k}[5]\n`).join(''),
-      expectedStdout: PAIRS.map(
-        (k) => `syntax error\na${k}:  array[5] of pointer to int\n`,
-      ).join(''),
+      id: '6f3a1d70',
+      stdin: 'char**argv\nint(*daytab)[13]\n',
+      expectedStdout:
+        'argv:  pointer to pointer to char\n' +
+        'daytab:  pointer to array[13] of int\n',
+    },
+    // Parentheses that aren't needed are still correct.
+    {
+      id: 'b05c82e9',
+      stdin: 'int (x)\nchar (*(p))\nint ((f))()\n',
+      expectedStdout:
+        'x:  int\np:  pointer to char\nf:  function returning int\n',
+    },
+    // An error on every line but the last.
+    {
+      id: '42d96e1b',
+      stdin: 'int (\n)\nint x[\nint ()\nint *q\n',
+      expectedStdout:
+        'syntax error\nsyntax error\nsyntax error\nsyntax error\n' +
+        'q:  pointer to int\n',
+    },
+    // Random declarations, every other one with an error.
+    {
+      id: 'e7102c5a',
+      stdin: STRESS.map(({ line }) => `${line}\n`).join(''),
+      expectedStdout: STRESS.map(({ output }) => output).join(''),
     },
     // 40 levels of parentheses.
     {

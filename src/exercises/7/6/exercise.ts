@@ -1,4 +1,5 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
@@ -9,12 +10,44 @@ const files = (a: string, b: string) => [
   { name: 'b.txt', content: b },
 ];
 
-// 1000 numbered lines, and the same with line 777 changed.
-const LINES = Array.from({ length: 1000 }, (_, i) => `line ${i + 1}`);
-const CHANGED = LINES.map((line, i) =>
-  i === 776 ? 'line seven seven seven' : line,
-);
-const text = (lines: string[]) => lines.map((line) => `${line}\n`).join('');
+/** What the program prints for two files' contents. */
+function compare(a: string, b: string): string {
+  // A last line with no newline is still a line.
+  const linesOf = (text: string) =>
+    text === '' ? [] : text.replace(/\n$/, '').split('\n');
+  const [x, y] = [linesOf(a), linesOf(b)];
+
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if (x[i] !== y[i]) {
+      return `a.txt:${i + 1}: ${x[i] ?? 'EOF'}\nb.txt:${i + 1}: ${y[i] ?? 'EOF'}\n`;
+    }
+  }
+  return '';
+}
+
+/**
+ * A random test: a file of three to six short lines over two letters, and
+ * a second that's the same but for one change somewhere: a line altered,
+ * dropped or repeated, the end cut off, or just the final newline gone.
+ */
+function stress(seed: number) {
+  const r = random(seed);
+  const lines = Array.from({ length: r.between(3, 6) }, () =>
+    r.oneIn(5) ? '' : r.text('ab ', r.between(1, 3)),
+  );
+  const at = r.below(lines.length);
+  const other = r.pick([
+    () => lines.map((line, i) => (i === at ? `${line}b` : line)),
+    () => lines.filter((_, i) => i !== at),
+    () => [...lines.slice(0, at), lines[at], ...lines.slice(at)],
+    () => lines.slice(0, at),
+    () => lines,
+  ])();
+  const a = lines.map((line) => `${line}\n`).join('');
+  const b = other.join('\n') + (other.length > 0 && r.oneIn(2) ? '\n' : '');
+
+  return { args: AB, files: files(a, b), expectedStdout: compare(a, b) };
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -113,13 +146,38 @@ export const exercise: ExerciseSource = {
         'x'.repeat(999) +
         'b\n',
     },
-    // 1000 lines, one changed.
+    // The longer file goes on with the very line the shorter one ended on.
     {
-      id: '8c70f6f3',
+      id: '2e8f41c7',
       args: AB,
-      files: files(text(LINES), text(CHANGED)),
-      expectedStdout:
-        'a.txt:777: line 777\nb.txt:777: line seven seven seven\n',
+      files: files('x\n', 'x\nx\n'),
+      expectedStdout: 'a.txt:2: EOF\nb.txt:2: x\n',
     },
+    {
+      id: 'd60a3b95',
+      args: AB,
+      files: files('x\ny\ny\n', 'x\ny\n'),
+      expectedStdout: 'a.txt:3: y\nb.txt:3: EOF\n',
+    },
+    // A file that ends with a blank line is a line longer.
+    {
+      id: '7b14c9e0',
+      args: AB,
+      files: files('a\n\n', 'a\n'),
+      expectedStdout: 'a.txt:2: \nb.txt:2: EOF\n',
+    },
+    // The same file twice.
+    {
+      id: 'f3c57a28',
+      args: ['a.txt', 'a.txt'],
+      files: [{ name: 'a.txt', content: 'one\ntwo\n' }],
+      expectedStdout: '',
+    },
+    // Random pairs of files.
+    { id: '0a96e4d3', ...stress(7061) },
+    { id: 'c82d5f17', ...stress(7062) },
+    { id: '4f7b0e69', ...stress(7063) },
+    { id: 'b15c3a84', ...stress(7064) },
+    { id: '69e0d7f2', ...stress(7065) },
   ],
 };

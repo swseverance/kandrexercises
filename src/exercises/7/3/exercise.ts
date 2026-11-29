@@ -1,9 +1,73 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
+import { sprintf } from '../printf-model';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
 
-const NUMBERS = Array.from({ length: 1000 }, (_, i) => i);
+/**
+ * Ten random lines: a conversion of each kind with a random choice of the
+ * flags that mean something for it, a width and a precision, and a value
+ * from the awkward ones (zero, negative, the largest there is). Brackets
+ * round each show where the padding went.
+ *
+ * The floating-point values never sit exactly halfway between two
+ * roundings, where C and this model's arithmetic could differ.
+ */
+function stress(seed: number) {
+  const r = random(seed);
+  const some = (flags: string) => [...flags].filter(() => r.oneIn(3)).join('');
+  const width = (max: number) => (r.oneIn(3) ? '' : `${r.between(1, max)}`);
+  const precision = (max: number) => (r.oneIn(2) ? '' : `.${r.below(max + 1)}`);
+
+  const kinds = [
+    () => ({
+      spec: `%${some('-+ 0')}${width(8)}${precision(4)}${r.pick('di')}`,
+      value: r.pick([
+        '0',
+        '7',
+        '-7',
+        '42',
+        '-1234',
+        '2147483647',
+        '-2147483648',
+      ]),
+    }),
+    () => {
+      const conversion = r.pick('ouxX');
+      return {
+        spec: `%${some(conversion === 'u' ? '-0' : '-0#')}${width(10)}${precision(4)}${conversion}`,
+        value: r.pick(['0', '8', '255', '4096', '4294967295']),
+      };
+    },
+    () => ({
+      spec: `%${some('-+ 0#')}${width(12)}${precision(5)}${r.pick('feEgG')}`,
+      value: r.pick([
+        ...['0', '3.14159', '-2.71828', '0.1', '12345.6789', '-99999.9'],
+        ...['0.000123457', '100000.1', '-0.00001234', '7'],
+      ]),
+    }),
+    () => ({
+      spec: `%${some('-')}${width(4)}c`,
+      value: r.pick(['A', 'z', '%', '7']),
+    }),
+    () => ({
+      spec: `%${some('-')}${width(8)}${precision(4)}s`,
+      value: r.pick(['hello world', 'hi', 'x', '']),
+    }),
+  ];
+  const lines = Array.from({ length: 10 }, (_, i) => {
+    const { spec, value } = kinds[i % kinds.length]();
+    return { format: `[${spec}]`, value };
+  });
+
+  return {
+    stdin: lines.map(({ format, value }) => `${format}\t${value}\n`).join(''),
+    expectedStdout: lines
+      .map(({ format, value }) => `${sprintf(format, value)}\n`)
+      .join(''),
+  };
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -79,13 +143,42 @@ export const exercise: ExerciseSource = {
       expectedStdout:
         '[' + ' '.repeat(299) + '1]\n[x' + ' '.repeat(299) + ']\n',
     },
-    // 1000 lines.
+    // A precision of 0: nothing at all for an integer 0, no point for a
+    // number, unless # asks for one.
     {
-      id: 'b616772c',
-      stdin: NUMBERS.map((n) => `%04d\t${n}\n`).join(''),
-      expectedStdout: NUMBERS.map(
-        (n) => `${String(n).padStart(4, '0')}\n`,
-      ).join(''),
+      id: '6a3f9d02',
+      stdin: '[%.0d]\t0\n[%.0f]\t2.7\n[%#.0f]\t2.7\n[%#.0e]\t2.7\n',
+      expectedStdout: '[]\n[3]\n[3.]\n[3.e+00]\n',
     },
+    // %g keeps trailing zeros only with #.
+    {
+      id: 'e1c84b57',
+      stdin: '[%g]\t2.50\n[%#g]\t2.50\n[%.3g]\t1234.5678\n[%.10g]\t0.1\n',
+      expectedStdout: '[2.5]\n[2.50000]\n[1.23e+03]\n[0.1]\n',
+    },
+    // - beats 0, + beats a blank, and a precision turns 0 off for integers.
+    {
+      id: '0d72a6e4',
+      stdin: '[%-05d]\t42\n[%+ d]\t42\n[%08.3d]\t42\n[%#010x]\t255\n',
+      expectedStdout: '[42   ]\n[+42]\n[     042]\n[0x000000ff]\n',
+    },
+    // The largest and smallest values.
+    {
+      id: 'b95e3c18',
+      stdin:
+        '%d\t-2147483648\n%d\t2147483647\n%x\t4294967295\n%o\t4294967295\n',
+      expectedStdout: '-2147483648\n2147483647\nffffffff\n37777777777\n',
+    },
+    // An empty string, and a character in a wide field.
+    {
+      id: '48f1d7c3',
+      stdin: '[%s]\t\n[%5s]\t\n[%-3c]\tq\n',
+      expectedStdout: '[]\n[     ]\n[q  ]\n',
+    },
+    // Random conversions.
+    { id: 'c26a0f95', ...stress(7031) },
+    { id: '75b8e4d1', ...stress(7032) },
+    { id: 'f309c7a6', ...stress(7033) },
+    { id: '1e64d2b8', ...stress(7034) },
   ],
 };

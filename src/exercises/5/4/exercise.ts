@@ -1,7 +1,30 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
+
+// Sixteen pairs over just two letters, so nearly every t is close to
+// matching. A third end s, a third are an ending of s with one letter
+// changed, and the rest are anything: at the end, in the middle only, or
+// longer than s.
+const PAIRS = ((r = random(5041)) =>
+  Array.from({ length: 16 }, (_, i): [string, string] => {
+    const s = r.text('ab', r.between(1, 6));
+    const ending = s.slice(r.below(s.length));
+    const at = r.below(ending.length);
+
+    return [
+      s,
+      [
+        ending,
+        ending.slice(0, at) +
+          (ending[at] === 'a' ? 'b' : 'a') +
+          ending.slice(at + 1),
+        r.text('ab', r.between(1, 4)),
+      ][i % 3],
+    ];
+  }))();
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -35,6 +58,14 @@ export const exercise: ExerciseSource = {
       id: '67967b81',
       stdin: 'abc\n\n\nabc\n\n\n',
       expectedStdout: '1\n0\n1\n',
+    },
+    // Short random pairs over two letters.
+    {
+      id: '4d0e7a95',
+      stdin: PAIRS.map(([s, t]) => `${s}\n${t}\n`).join(''),
+      expectedStdout: PAIRS.map(([s, t]) => `${s.endsWith(t) ? 1 : 0}\n`).join(
+        '',
+      ),
     },
     // Upper and lower case differ.
     { id: 'e2de3685', stdin: 'Hello\nLLO\n', expectedStdout: '0\n' },

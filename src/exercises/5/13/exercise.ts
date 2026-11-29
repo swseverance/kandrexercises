@@ -1,4 +1,5 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
@@ -8,6 +9,26 @@ const numbered = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => `${from + i}\n`).join('');
 
 const LONG_LINES = ['a', 'b', 'c'].map((ch) => ch.repeat(1000) + '\n');
+
+/** What tail prints: the last n lines, each just as it was. */
+const tail = (input: string, n: number): string =>
+  n <= 0 ? '' : (input.match(/[^\n]*\n|[^\n]+$/g) ?? []).slice(-n).join('');
+
+/**
+ * A random test: up to nine short lines, some of them blank, the last
+ * with or without its newline, and an n from 0 to a little past the count.
+ */
+function stress(seed: number) {
+  const r = random(seed);
+  const count = r.between(1, 9);
+  const stdin =
+    Array.from({ length: count }, () =>
+      r.oneIn(4) ? '' : r.text('ab ', r.between(1, 4)),
+    ).join('\n') + (r.oneIn(2) ? '\n' : 'z');
+  const n = r.between(0, count + 2);
+
+  return { args: [`-${n}`], stdin, expectedStdout: tail(stdin, n) };
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -43,6 +64,26 @@ export const exercise: ExerciseSource = {
       stdin: numbered(1, 3),
       expectedStdout: numbered(1, 3),
     },
+    // Exactly n lines, and one more than n.
+    {
+      id: '8e3f71a0',
+      args: ['-3'],
+      stdin: numbered(1, 3),
+      expectedStdout: numbered(1, 3),
+    },
+    {
+      id: '2b96c4d5',
+      args: ['-3'],
+      stdin: numbered(1, 4),
+      expectedStdout: numbered(2, 4),
+    },
+    // A line count that's a multiple of n.
+    {
+      id: 'd47a0e83',
+      args: ['-3'],
+      stdin: numbered(1, 9),
+      expectedStdout: numbered(7, 9),
+    },
     // -0: nothing.
     { id: '50ad075e', args: ['-0'], stdin: numbered(1, 5), expectedStdout: '' },
     // Blank lines count as lines.
@@ -56,6 +97,11 @@ export const exercise: ExerciseSource = {
     { id: '24fbeff6', args: ['-2'], stdin: 'x\ny\nz', expectedStdout: 'y\nz' },
     // A single line with no newline.
     { id: '036a7de5', args: ['-1'], stdin: 'only', expectedStdout: 'only' },
+    // Random lines and counts.
+    { id: '50c8e2b9', ...stress(5131) },
+    { id: 'b3176fa4', ...stress(5132) },
+    { id: '9ad45c20', ...stress(5133) },
+    { id: '6e02b817', ...stress(5134) },
     // 1000-character lines.
     {
       id: '9b0da18c',

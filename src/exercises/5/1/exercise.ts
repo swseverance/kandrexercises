@@ -1,9 +1,29 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
 
-const PAIRS = Array.from({ length: 500 }, (_, i) => i + 1);
+/**
+ * What the program prints: an integer is an optional sign straight before
+ * digits, and everything else is skipped a character at a time.
+ */
+const integersIn = (input: string): string =>
+  (input.match(/[+-]?\d+/g) ?? []).map((text) => `${Number(text)}\n`).join('');
+
+// Four dense lines: short integers with signs, letters and blanks packed
+// around them, so signs meet other signs, letters and the end of a line.
+const STRESS = ((r = random(5011)) =>
+  Array.from({ length: 4 }, () => {
+    let line = '';
+    for (let i = 0; i < 12; i++) {
+      line += r.oneIn(3)
+        ? // Never two numbers in a row: their digits would run together.
+          `${r.below(1000)}${r.pick('+- x')}`
+        : r.pick('+-+- x\t');
+    }
+    return line;
+  }).join('\n'))();
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -34,11 +54,13 @@ export const exercise: ExerciseSource = {
     { id: '83d66957', stdin: '4 2', expectedStdout: '4\n2\n' },
     // A sign right at the end of the input.
     { id: 'eb1d5899', stdin: '7 -', expectedStdout: '7\n' },
-    // 500 lines, each with a sign on its own between two integers.
-    {
-      id: '02edd205',
-      stdin: PAIRS.map((k) => `${k} - -${k}\n`).join(''),
-      expectedStdout: PAIRS.map((k) => `${k}\n-${k}\n`).join(''),
-    },
+    // A sign between two integers belongs to the second.
+    { id: '5d1c7e0a', stdin: '1-2+3\n', expectedStdout: '1\n-2\n3\n' },
+    // A sign and its digits on different lines don't make a number.
+    { id: 'b93f20c6', stdin: '-\n4 +\t6\n', expectedStdout: '4\n6\n' },
+    // Leading zeros.
+    { id: '18e6a5d4', stdin: '007 -010\n', expectedStdout: '7\n-10\n' },
+    // Dense random lines; the last ends the input with no newline.
+    { id: '6a02f9b7', stdin: STRESS, expectedStdout: integersIn(STRESS) },
   ],
 };

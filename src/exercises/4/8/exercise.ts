@@ -1,8 +1,13 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { baseCalculatorStress, runCalculator } from '../calculator';
 import calculator from '../calculator.md' with { type: 'text' };
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
+
+// Five dense lines; the expected output comes from the TypeScript model of
+// the calculator, and the suite checks main.c agrees with it.
+const STRESS = baseCalculatorStress(4081);
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -39,6 +44,20 @@ export const exercise: ExerciseSource = {
       stdin: '1 2 ^\n',
       expectedStdout: 'error: unknown command ^\n\t2\n',
     },
+    // A blank line: there is nothing to print.
+    {
+      id: 'a3c91e5b',
+      stdin: '\n',
+      expectedStdout: runCalculator('\n'),
+    },
+    // An operator with nothing to work on, then a value left over.
+    {
+      id: '0b7d44f2',
+      stdin: '+\n1 2\n',
+      expectedStdout: runCalculator('+\n1 2\n'),
+    },
+    // Dense random lines.
+    { id: '6ce1a9d7', stdin: STRESS, expectedStdout: runCalculator(STRESS) },
     // The input ends straight after a number; nothing prints without a
     // newline.
     { id: '83aa2934', stdin: '1 2 +\n3 4', expectedStdout: '\t3\n' },

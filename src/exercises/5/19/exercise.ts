@@ -1,4 +1,12 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
+import {
+  declarator,
+  Modifier,
+  randomModifiers,
+  randomName,
+  randomType,
+} from '../dcl-model';
 import undcl from '../undcl.md' with { type: 'text' };
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
@@ -10,6 +18,28 @@ let nested = 'x';
 for (let i = 0; i < 20; i++) {
   nested = `(*${nested})()`;
 }
+
+/** A modifier as undcl's input spells it. */
+const token = (modifier: Modifier): string =>
+  modifier.kind === 'pointer'
+    ? '*'
+    : modifier.kind === 'array'
+      ? `[${modifier.size}]`
+      : '()';
+
+// Ten random descriptions of up to five steps each, so pointers meet
+// arrays and functions in every order.
+const STRESS = ((r = random(5191)) =>
+  Array.from({ length: 10 }, () => {
+    const type = randomType(r);
+    const name = randomName(r);
+    const modifiers = randomModifiers(r, 5);
+
+    return {
+      line: [name, ...modifiers.map(token), type].join(' '),
+      output: `${type} ${declarator(name, modifiers)}\n`,
+    };
+  }))();
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -49,6 +79,18 @@ export const exercise: ExerciseSource = {
       id: 'c863881a',
       stdin: 'daytab [2] [13] char\ndaytab * [13] int\n',
       expectedStdout: 'char daytab[2][13]\nint (*daytab)[13]\n',
+    },
+    // A pointer after an array or function needs none, wherever it comes.
+    {
+      id: '3d8e5f02',
+      stdin: 'x [3] * * int\nx () * [] int\nx * [] * [] int\n',
+      expectedStdout: 'int **x[3]\nint (*x())[]\nint (*(*x)[])[]\n',
+    },
+    // Random descriptions.
+    {
+      id: 'a9461c7b',
+      stdin: STRESS.map(({ line }) => `${line}\n`).join(''),
+      expectedStdout: STRESS.map(({ output }) => output).join(''),
     },
     // A plain variable.
     { id: 'd7cd562d', stdin: 'x int\n', expectedStdout: 'int x\n' },

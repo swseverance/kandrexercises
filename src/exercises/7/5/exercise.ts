@@ -1,8 +1,13 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { baseCalculatorStress, runCalculator } from '../../4/calculator';
 import calculator from '../../4/calculator.md' with { type: 'text' };
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
+
+// Five dense lines, every operand and operator parted by blanks or tabs;
+// the expected output comes from the TypeScript model of the calculator.
+const STRESS = [7051, 7052].map((seed) => baseCalculatorStress(seed, true));
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -56,6 +61,23 @@ export const exercise: ExerciseSource = {
       id: '77f6afc0',
       stdin: '\n',
       expectedStdout: 'error: stack empty\n\t0\n',
+    },
+    // Several values left on the stack: each newline pops one.
+    {
+      id: '9d4e21b6',
+      stdin: '1 2 3\n\n\n',
+      expectedStdout: runCalculator('1 2 3\n\n\n'),
+    },
+    // Dense random lines.
+    {
+      id: '3a7f08c5',
+      stdin: STRESS[0],
+      expectedStdout: runCalculator(STRESS[0]),
+    },
+    {
+      id: 'e81b5d92',
+      stdin: STRESS[1],
+      expectedStdout: runCalculator(STRESS[1]),
     },
     // A last line with no newline prints nothing.
     { id: '805e1e7c', stdin: '1 2 +\n3 4', expectedStdout: '\t3\n' },

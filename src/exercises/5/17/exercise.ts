@@ -1,20 +1,31 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
+import { sortTest } from '../sort-model';
 import sort from '../sort.md' with { type: 'text' };
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
 
-// A letter and a number on each line, every number different, sorted by
-// letter, then numerically by number.
-const ROWS = Array.from({ length: 1000 }, (_, k) => ({
-  letter: String.fromCharCode(97 + (k % 26)),
-  number: (k * 37) % 1000,
-}));
-const SORTED = [...ROWS].sort(
-  (a, b) => a.letter.localeCompare(b.letter) || a.number - b.number,
-);
-const text = (rows: typeof ROWS) =>
-  rows.map((row) => `${row.letter} ${row.number}\n`).join('');
+/**
+ * Twelve lines of three fields: a short word in mixed case with some
+ * punctuation, a small number, and a letter. The blanks and tabs between
+ * them vary, and a few lines stop short of the third field.
+ */
+function rows(seed: number): string[] {
+  const r = random(seed);
+
+  return Array.from({ length: 12 }, () => {
+    const fields = [
+      r.text('abAB-', r.between(1, 3)),
+      r.pick(['7', '10', '-2', '3.5', '08', '100']),
+      r.pick('xyz'),
+    ].slice(0, r.oneIn(5) ? 2 : 3);
+
+    return (
+      r.pick(['', '', ' ']) + fields.join(r.pick([' ', '  ', '\t', ' \t']))
+    );
+  });
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -97,12 +108,47 @@ export const exercise: ExerciseSource = {
       stdin: 'a 2\nb 1',
       expectedStdout: 'b 1\na 2\n',
     },
-    // 1000 lines on two keys.
+    // The same field as two keys: numerically, then as text to settle
+    // numbers that are equal but written differently.
     {
-      id: '98948a13',
-      args: ['+1', '+2n'],
-      stdin: text(ROWS),
-      expectedStdout: text(SORTED),
+      id: '5b0d7e24',
+      args: ['+2n', '+2'],
+      stdin: 'a 10\nb 010\nc 9\nd 10.0\n',
+      expectedStdout: 'c 9\nb 010\na 10\nd 10.0\n',
+    },
+    // A key on a field most lines don't have: they come first, in the
+    // order the next key gives.
+    {
+      id: 'e3a8f601',
+      args: ['+3', '+1'],
+      ...sortTest(
+        ['d', 'a x', 'c y z', 'b', 'e y a'],
+        [{ field: 3 }, { field: 1 }],
+      ),
+    },
+    // Random lines of three fields, on keys of every kind.
+    {
+      id: '9c41b7d8',
+      args: ['+2n', '+1'],
+      ...sortTest(rows(5171), [{ field: 2, numeric: true }, { field: 1 }]),
+    },
+    {
+      id: '27f5a3e0',
+      args: ['+3r', '+1df', '+2nr'],
+      ...sortTest(rows(5172), [
+        { field: 3, reverse: true },
+        { field: 1, dir: true, fold: true },
+        { field: 2, numeric: true, reverse: true },
+      ]),
+    },
+    {
+      id: 'b6e902c5',
+      args: ['+1f', '+3', '+2n'],
+      ...sortTest(rows(5173), [
+        { field: 1, fold: true },
+        { field: 3 },
+        { field: 2, numeric: true },
+      ]),
     },
   ],
 };

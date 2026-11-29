@@ -1,7 +1,28 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
+
+/** What the program prints for one group, by the rules of Appendix B. */
+function model(s: string, t: string, n: number): string {
+  const head = t.slice(0, n);
+  // strncpy pads with '\0's when t is shorter than n, which ends the string
+  // there; otherwise the rest of s is still showing.
+  const copied = t.length < n ? t : head + s.slice(n);
+  const a = s.slice(0, n);
+
+  return `${copied}\n${s}${head}\n${a < head ? -1 : a > head ? 1 : 0}\n`;
+}
+
+// Twelve groups over two letters, with strings up to five long and n from 0
+// to 6, so n falls short of, on and past the end of each string.
+const GROUPS = ((r = random(5051)) =>
+  Array.from({ length: 12 }, (): [string, string, number] => [
+    r.text('ab', r.below(6)),
+    r.text('ab', r.below(6)),
+    r.below(7),
+  ]))();
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -60,6 +81,12 @@ export const exercise: ExerciseSource = {
     { id: '710ca34b', stdin: '\nxyz\n2\n', expectedStdout: 'xy\nxy\n-1\n' },
     // An empty t.
     { id: 'aa526bc6', stdin: 'abc\n\n2\n', expectedStdout: '\nabc\n1\n' },
+    // Short random groups over two letters.
+    {
+      id: '9b3c05f8',
+      stdin: GROUPS.map(([s, t, n]) => `${s}\n${t}\n${n}\n`).join(''),
+      expectedStdout: GROUPS.map((group) => model(...group)).join(''),
+    },
     // A last line with no newline.
     { id: 'f5e5f442', stdin: 'hi\nthere\n1', expectedStdout: 'ti\nhit\n-1\n' },
     // 1000-character strings, n of 1000.

@@ -2,10 +2,12 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "kandrexercises",
   "compatibility_date": "2026-11-01",
-  // Served at kandrexercises.swseverance.workers.dev until it has its own
-  // domain. No per-version preview URLs: sign-in is tied to one address,
-  // so it couldn't work on them.
-  "workers_dev": true,
+  // Served at kandrexercises.com only. Wrangler creates the DNS record and
+  // certificate on deploy. No workers.dev address and no per-version
+  // preview URLs: sign-in is tied to one address, so it couldn't work on
+  // them.
+  "routes": [{ "pattern": "kandrexercises.com", "custom_domain": true }],
+  "workers_dev": false,
   "preview_urls": false,
   // Handles /api/*; everything else is prerendered files served by the CDN.
   "main": "worker/index.ts",
@@ -37,9 +39,8 @@
   ],
   "vars": {
     // The site's public address: sign-in redirects and cookies are tied to
-    // it. Overridden for local development in .dev.vars. Becomes
-    // https://kandrexercises.com when the site goes live there.
-    "BETTER_AUTH_URL": "https://kandrexercises.swseverance.workers.dev",
+    // it. Overridden for local development in .dev.vars.
+    "BETTER_AUTH_URL": "https://kandrexercises.com",
   },
   // Secrets, set with `wrangler secret put` (and in .dev.vars locally):
   //   BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET

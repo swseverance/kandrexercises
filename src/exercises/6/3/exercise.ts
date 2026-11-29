@@ -1,4 +1,5 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
@@ -13,6 +14,47 @@ const WORDS = Array.from({ length: 900 }, (_, i) =>
 )
   .filter((word) => !NOISE.has(word))
   .slice(0, 800);
+
+const NOISE_WORDS = 'a an and in is it of or the to'.split(' ');
+
+/** What the program prints: each word, and the lines it's on. */
+function crossReference(text: string): string {
+  const lines = new Map<string, number[]>();
+
+  text.split('\n').forEach((line, i) => {
+    for (const word of line.toLowerCase().match(/[a-z]+/g) ?? []) {
+      const seen = lines.get(word) ?? [];
+      if (seen.at(-1) !== i + 1) lines.set(word, [...seen, i + 1]);
+    }
+  });
+
+  return [...lines.keys()]
+    .filter((word) => !NOISE_WORDS.includes(word))
+    .sort()
+    .map((word) => `${word} ${lines.get(word)!.join(' ')}\n`)
+    .join('');
+}
+
+/**
+ * Seven short lines from a handful of words in mixed case, half of them
+ * noise words or words that start like one, split by blanks, digits and
+ * punctuation. Some lines are blank, and words end lines as often as not.
+ */
+function stress(seed: number) {
+  const r = random(seed);
+  const words = ['an', 'ant', 'The', 'then', 'to', 'toe', 'IT', 'item', 'ox'];
+  const stdin =
+    Array.from({ length: 7 }, () =>
+      r.oneIn(5)
+        ? ''
+        : Array.from(
+            { length: r.between(1, 5) },
+            () => r.pick(words) + r.pick([' ', ' ', '-', '2', ', ', '']),
+          ).join(''),
+    ).join('\n') + (r.oneIn(2) ? '\n' : '');
+
+  return { stdin, expectedStdout: crossReference(stdin) };
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -73,6 +115,22 @@ export const exercise: ExerciseSource = {
       stdin: 'card car cart\n',
       expectedStdout: 'car 1\ncard 1\ncart 1\n',
     },
+    // A noise word at the end of a line still ends the line.
+    {
+      id: '5d2c8e07',
+      stdin: 'cat the\nhat and\n\nbat\n',
+      expectedStdout: 'bat 4\ncat 1\nhat 2\n',
+    },
+    // Lines that end in punctuation, a digit and a blank.
+    {
+      id: 'b81f4a63',
+      stdin: 'one.\ntwo2\nthree \none\n',
+      expectedStdout: 'one 1 4\nthree 3\ntwo 2\n',
+    },
+    // Random lines.
+    { id: '3e70c9d4', ...stress(6031) },
+    { id: 'f6a15b28', ...stress(6032) },
+    { id: '49d83e1c', ...stress(6033) },
     // A last line with no newline.
     { id: 'eca65fb1', stdin: 'a b\nc d', expectedStdout: 'b 1\nc 2\nd 2\n' },
     // One word on 1000 lines.

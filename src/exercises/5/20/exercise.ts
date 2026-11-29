@@ -1,4 +1,13 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
+import {
+  declarator,
+  described,
+  randomModifiers,
+  randomName,
+  randomType,
+  respaced,
+} from '../dcl-model';
 import dcl from '../dcl.md' with { type: 'text' };
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
@@ -11,6 +20,33 @@ let words = 'int';
 for (let i = 0; i < 20; i++) {
   param = `int (*)(${param})`;
   words = `pointer to function taking (${words}) returning int`;
+}
+
+/**
+ * Random declarations with qualifiers and parameters: each function takes
+ * up to two, named or not, which may themselves be pointers, arrays or
+ * pointers to functions. The blanks between tokens vary.
+ */
+function stress(seed: number) {
+  const r = random(seed);
+  const declarations = Array.from({ length: 4 }, () => {
+    const type = randomType(r, true);
+    const name = randomName(r);
+    const modifiers = randomModifiers(r, 3, {
+      parameters: true,
+      qualifiers: true,
+    });
+
+    return {
+      line: respaced(r, `${type} ${declarator(name, modifiers)}`),
+      output: described(name, modifiers, type),
+    };
+  });
+
+  return {
+    stdin: declarations.map(({ line }) => `${line}\n`).join(''),
+    expectedStdout: declarations.map(({ output }) => output).join(''),
+  };
 }
 
 export const exercise: ExerciseSource = {
@@ -97,6 +133,40 @@ export const exercise: ExerciseSource = {
       stdin: 'int f()\n',
       expectedStdout: 'f:  function returning int\n',
     },
+    // Arrays with sizes, in a declaration and in a parameter.
+    {
+      id: '5c2b90e7',
+      stdin: 'int (*daytab)[13]\nvoid f(char buf[100], int m[2][3])\n',
+      expectedStdout:
+        'daytab:  pointer to array[13] of int\n' +
+        'f:  function taking (array[100] of char, array[2] of array[3] of int) returning void\n',
+    },
+    // No blanks between the tokens.
+    {
+      id: 'f1a47d36',
+      stdin: 'char**argv\nint(*f)(int,char*)\n',
+      expectedStdout:
+        'argv:  pointer to pointer to char\n' +
+        'f:  pointer to function taking (int, pointer to char) returning int\n',
+    },
+    // A qualifier in a parameter, and on the type a function returns.
+    {
+      id: '08e3b6c9',
+      stdin: 'const char *name(volatile int v, const volatile char *)\n',
+      expectedStdout:
+        'name:  function taking (volatile int, pointer to const volatile char) returning pointer to const char\n',
+    },
+    // A function with no parameters among ones that have them.
+    {
+      id: 'd6950a2f',
+      stdin: 'int (*get(int))()\n',
+      expectedStdout:
+        'get:  function taking (int) returning pointer to function returning int\n',
+    },
+    // Random declarations.
+    { id: '7e4c1b85', ...stress(5201) },
+    { id: '2a90f6d3', ...stress(5202) },
+    { id: 'c3d8e041', ...stress(5203) },
     // A last line with no newline.
     { id: '69f41de1', stdin: 'const int c', expectedStdout: 'c:  const int\n' },
     // Parameters nested 20 deep.

@@ -33,6 +33,8 @@ int main(int argc, char *argv[]) {
         nb = 0;
       }
     } else {
+      if (c == '\t')
+        nb = 0; /* the tab covers the blanks before it */
       for (; nb > 0; nb--)
         putchar(' ');
       putchar(c);

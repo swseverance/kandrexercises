@@ -1,21 +1,76 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
 
-// Define n0 to n999, undefine every third, then look them all up. With
-// 101 hash buckets the chains are about ten long, so names are removed
-// from the start, middle and end of chains.
-const NUMBERS = Array.from({ length: 1000 }, (_, i) => i);
-const MANY_IN =
-  NUMBERS.map((i) => `define n${i} text ${i}\n`).join('') +
-  NUMBERS.filter((i) => i % 3 === 0)
-    .map((i) => `undef n${i}\n`)
-    .join('') +
-  NUMBERS.map((i) => `lookup n${i}\n`).join('');
-const MANY_OUT = NUMBERS.map((i) =>
-  i % 3 === 0 ? 'undefined\n' : `text ${i}\n`,
-).join('');
+/** The book's hash function, as the table uses it. */
+function hash(name: string): number {
+  let value = 0;
+  for (const c of name) value = (c.charCodeAt(0) + 31 * value) >>> 0;
+  return value % 101;
+}
+
+// Four two-letter names that hash to the same bucket, so they share a
+// chain: undef has to unlink from its start, its middle and its end.
+const CHAIN = ((): string[] => {
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  const buckets = new Map<number, string[]>();
+
+  for (const a of letters) {
+    for (const b of letters) {
+      const names = buckets.get(hash(a + b)) ?? [];
+      names.push(a + b);
+      buckets.set(hash(a + b), names);
+      if (names.length === 4) return names;
+    }
+  }
+  return [];
+})();
+
+/** What the program prints for these command lines. */
+function run(commands: string[]): string {
+  const table = new Map<string, string>();
+  let output = '';
+
+  for (const line of commands) {
+    const [command, name = '', ...rest] = line.split(' ');
+    if (command === 'define') table.set(name, rest.join(' '));
+    else if (command === 'undef') table.delete(name);
+    else if (command === 'lookup')
+      output += `${table.get(name) ?? 'undefined'}\n`;
+  }
+
+  return output;
+}
+
+const test = (commands: string[]) => ({
+  stdin: commands.map((line) => `${line}\n`).join(''),
+  expectedStdout: run(commands),
+});
+
+const lookups = CHAIN.map((name) => `lookup ${name}`);
+const defines = CHAIN.map((name, i) => `define ${name} ${i}`);
+
+/**
+ * Twenty random commands over the four names that share a chain and two
+ * that don't, so names are removed, put back and replaced in every order.
+ */
+function stress(seed: number) {
+  const r = random(seed);
+  const names = [...CHAIN, 'x', 'longer_name'];
+
+  return test(
+    Array.from({ length: 20 }, (_, i) =>
+      r.pick([
+        () => `define ${r.pick(names)} t${i}`,
+        () => `undef ${r.pick(names)}`,
+        () => `lookup ${r.pick(names)}`,
+        () => `lookup ${r.pick(names)}`,
+      ])(),
+    ),
+  );
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -69,7 +124,46 @@ export const exercise: ExerciseSource = {
     },
     // A last line with no newline.
     { id: '8fed1ff4', stdin: 'define x 5\nlookup x', expectedStdout: '5\n' },
-    // 1000 names, a third of them removed.
-    { id: '55bbaeaf', stdin: MANY_IN, expectedStdout: MANY_OUT },
+    // The text starts after one blank: any more are part of it. It may be
+    // empty.
+    {
+      id: '4e7c1a05',
+      stdin: 'define a  two  blanks\ndefine b\nlookup a\nlookup b\n',
+      expectedStdout: ' two  blanks\n\n',
+    },
+    // A blank line does nothing, and doesn't end the input.
+    {
+      id: 'd3b85f62',
+      stdin: 'define x 1\n\nlookup x\n',
+      expectedStdout: '1\n',
+    },
+    // Four names in one hash chain: remove the first, the last and one
+    // in the middle, looking them all up each time.
+    {
+      id: '97a0e4c3',
+      ...test([
+        ...defines,
+        `undef ${CHAIN[0]}`,
+        ...lookups,
+        `undef ${CHAIN[3]}`,
+        ...lookups,
+        `undef ${CHAIN[1]}`,
+        ...lookups,
+      ]),
+    },
+    // Remove every name in a chain, then define them again.
+    {
+      id: '2f6d9b18',
+      ...test([
+        ...defines,
+        ...[2, 0, 3, 1].map((i) => `undef ${CHAIN[i]}`),
+        ...lookups,
+        ...[...defines].reverse(),
+        ...lookups,
+      ]),
+    },
+    // Random commands.
+    { id: 'b05e73d4', ...stress(6051) },
+    { id: '6c1a8f09', ...stress(6052) },
   ],
 };

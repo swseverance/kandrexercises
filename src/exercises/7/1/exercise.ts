@@ -1,4 +1,5 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
@@ -7,6 +8,26 @@ import { meta } from './meta';
 const PRINTABLE = Array.from({ length: 95 }, (_, i) =>
   String.fromCharCode(32 + i),
 ).join('');
+
+/** What the program prints when it's run under this name. */
+const convert = (program: string, input: string): string =>
+  program === 'lower'
+    ? input.replace(/[A-Z]/g, (c) => c.toLowerCase())
+    : program === 'upper'
+      ? input.replace(/[a-z]/g, (c) => c.toUpperCase())
+      : input;
+
+/** Three short lines of letters in both cases, digits and punctuation. */
+function stress(seed: number, program: string) {
+  const r = random(seed);
+  const stdin = Array.from({ length: 3 }, () =>
+    r.text('abzABZ09 @[`{', r.between(4, 12)),
+  )
+    .map((line) => `${line}\n`)
+    .join('');
+
+  return { program, stdin, expectedStdout: convert(program, stdin) };
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -60,6 +81,13 @@ export const exercise: ExerciseSource = {
       stdin: 'MiXeD\n',
       expectedStdout: 'mixed\n',
     },
+    // Nor does the name in the middle of a path.
+    {
+      id: 'a94e0d37',
+      program: '/opt/lower/bin/cat',
+      stdin: 'MiXeD\n',
+      expectedStdout: 'MiXeD\n',
+    },
     // Digits and punctuation are unchanged.
     {
       id: 'cade7a9e',
@@ -83,14 +111,42 @@ export const exercise: ExerciseSource = {
     },
     // A last line with no newline.
     { id: '2323358f', program: 'upper', stdin: 'end', expectedStdout: 'END' },
-    // Every printable ASCII character, 50 times over.
+    // Names that are nearly right: a capital, an ending, nothing at all.
+    {
+      id: '4c8e17a3',
+      program: 'Upper',
+      stdin: 'MiXeD\n',
+      expectedStdout: 'MiXeD\n',
+    },
+    {
+      id: 'b2f60d95',
+      program: 'lower.c',
+      stdin: 'MiXeD\n',
+      expectedStdout: 'MiXeD\n',
+    },
+    // The characters either side of the letters stay as they are.
+    {
+      id: 'e905a7c1',
+      program: 'upper',
+      stdin: '@AZ[`az{\n',
+      expectedStdout: '@AZ[`AZ{\n',
+    },
+    {
+      id: '7d1b3f48',
+      program: 'lower',
+      stdin: '@AZ[`az{\n',
+      expectedStdout: '@az[`az{\n',
+    },
+    // Every printable ASCII character.
     {
       id: '1e949aab',
       program: 'upper',
-      stdin: (PRINTABLE + '\n').repeat(50),
-      expectedStdout: (
-        PRINTABLE.replace(/[a-z]/g, (ch) => ch.toUpperCase()) + '\n'
-      ).repeat(50),
+      stdin: PRINTABLE + '\n',
+      expectedStdout: convert('upper', PRINTABLE + '\n'),
     },
+    // Random lines, under each name.
+    { id: '36a0c5e2', ...stress(7011, 'lower') },
+    { id: 'f84d92b7', ...stress(7012, 'upper') },
+    { id: '0c57e6a9', ...stress(7013, 'main') },
   ],
 };

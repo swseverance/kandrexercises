@@ -1,4 +1,5 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
@@ -8,8 +9,21 @@ const COUNTDOWN = Array.from({ length: 1000 }, (_, i) =>
   String(999 - i).padStart(3, '0'),
 );
 
+// 5000 lines of 9 characters, each different, in a scrambled order: 7919
+// shares no factor with 5000.
+const FULL = Array.from({ length: 5000 }, (_, k) =>
+  String((k * 7919) % 5000).padStart(9, 'x'),
+);
 // Five 1000-character lines, e down to a.
 const LONG_LINES = ['e', 'd', 'c', 'b', 'a'].map((ch) => ch.repeat(1000));
+
+// Fourteen short lines over four characters, so there are repeats, lines
+// that are the start of others, and blanks and capitals in every position.
+// JavaScript's default sort orders strings as strcmp does.
+const STRESS_LINES = ((r = random(5071)) =>
+  Array.from({ length: 14 }, () =>
+    r.oneIn(7) ? '' : r.text('ab B', r.between(1, 3)),
+  ))();
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -46,6 +60,28 @@ export const exercise: ExerciseSource = {
     { id: '3169e4fb', stdin: '10\n9\n100\n', expectedStdout: '10\n100\n9\n' },
     // A last line with no newline keeps its last character.
     { id: '4fbad5c9', stdin: 'b\na', expectedStdout: 'a\nb\n' },
+    // Short random lines.
+    {
+      id: 'ae5f3d10',
+      stdin: STRESS_LINES.map((line) => `${line}\n`).join(''),
+      expectedStdout: [...STRESS_LINES]
+        .sort()
+        .map((line) => `${line}\n`)
+        .join(''),
+    },
+    // A shorter last line with no newline, after a longer one: it mustn't
+    // pick up the longer one's ending.
+    { id: '0b8e4c7d', stdin: 'abcdef\nxy', expectedStdout: 'abcdef\nxy\n' },
+    // As much as the input may hold: 5000 lines and 50,000 characters,
+    // counting the newlines.
+    {
+      id: 'd27f61a9',
+      stdin: FULL.map((line) => `${line}\n`).join(''),
+      expectedStdout: [...FULL]
+        .sort()
+        .map((line) => `${line}\n`)
+        .join(''),
+    },
     // 1000 lines.
     {
       id: 'bbb1e442',

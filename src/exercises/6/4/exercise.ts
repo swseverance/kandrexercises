@@ -1,4 +1,5 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
@@ -13,6 +14,37 @@ const MANY = Array.from({ length: 40 }, (_, i) => i + 1);
 const MIXED = Array.from({ length: 40 }, (_, round) =>
   MANY.filter((i) => i > round).map(name),
 ).flat();
+
+/** What the program prints: each word with its count, most frequent first. */
+function frequencies(text: string): string {
+  const counts = new Map<string, number>();
+
+  for (const word of text.toLowerCase().match(/[a-z]+/g) ?? []) {
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+
+  return [...counts]
+    .sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1))
+    .map(([word, count]) => `${count} ${word}\n`)
+    .join('');
+}
+
+/**
+ * About two dozen words drawn from eight, in mixed case, so several end
+ * up with the same count; blanks, newlines, digits and punctuation part
+ * them.
+ */
+function stress(seed: number) {
+  const r = random(seed);
+  const words = ['a', 'ab', 'abc', 'b', 'Ba', 'AB', 'c', 'cab'];
+  const stdin =
+    Array.from(
+      { length: r.between(18, 26) },
+      () => r.pick(words) + r.pick([' ', ' ', '\n', '-', '7', ', ']),
+    ).join('') + (r.oneIn(2) ? '\n' : 'z');
+
+  return { stdin, expectedStdout: frequencies(stdin) };
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -60,11 +92,15 @@ export const exercise: ExerciseSource = {
         .map((i) => `${i} ${name(i)}\n`)
         .join(''),
     },
-    // One word 20,000 times.
+    // Counts of two digits sort as numbers, not as text.
     {
-      id: '4596c462',
-      stdin: 'echo '.repeat(20000) + '\n',
-      expectedStdout: '20000 echo\n',
+      id: '6b0e4d91',
+      stdin: 'x '.repeat(10) + 'y '.repeat(9) + 'z '.repeat(100) + '\n',
+      expectedStdout: '100 z\n10 x\n9 y\n',
     },
+    // Random words.
+    { id: 'c7a52f38', ...stress(6041) },
+    { id: '1d93e6b0', ...stress(6042) },
+    { id: '80f4c7a5', ...stress(6043) },
   ],
 };

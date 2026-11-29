@@ -1,11 +1,9 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { randomLines, randomNumbers, sortTest } from '../sort-model';
 import sort from '../sort.md' with { type: 'text' };
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
-
-// 0 to 999, shuffled: 37 shares no factor with 1000.
-const SHUFFLED = Array.from({ length: 1000 }, (_, k) => (k * 37) % 1000);
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -82,15 +80,23 @@ export const exercise: ExerciseSource = {
     },
     // A last line with no newline.
     { id: '7a1f0d91', args: ['-r'], stdin: 'a\nb', expectedStdout: 'b\na\n' },
-    // 1000 numbers in decreasing numeric order.
+    // Random lines: short, over a few characters, so many share a start.
+    { id: '3e8b0d5f', ...sortTest(randomLines(5141, 'abAB '), []) },
     {
-      id: '4cd7b3a0',
-      args: ['-nr'],
-      stdin: SHUFFLED.map((n) => `${n}\n`).join(''),
-      expectedStdout: Array.from(
-        { length: 1000 },
-        (_, i) => `${999 - i}\n`,
-      ).join(''),
+      id: 'c61f94a2',
+      args: ['-r'],
+      ...sortTest(randomLines(5142, 'abAB '), [{ reverse: true }]),
+    },
+    // Random numbers: negative, with fractions, with no integer part.
+    {
+      id: '75d2e8b9',
+      args: ['-n'],
+      ...sortTest(randomNumbers(5143), [{ numeric: true }]),
+    },
+    {
+      id: '0a47c3e6',
+      args: ['-r', '-n'],
+      ...sortTest(randomNumbers(5144), [{ numeric: true, reverse: true }]),
     },
   ],
 };

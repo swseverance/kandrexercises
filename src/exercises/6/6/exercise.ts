@@ -1,4 +1,5 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { randomC } from '../c-words';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
@@ -14,6 +15,73 @@ const MANY_OUT = 's = ' + NUMBERS.join(' + ') + ';\n';
 
 // A defined name 1000 times inside a 5000-character string.
 const LONG_STRING = '"' + 'N '.repeat(1000) + '" + N\n';
+
+/** What the processor prints for this input. */
+function preprocess(source: string): string {
+  const defined = new Map<string, string>();
+  const end = source.length;
+  let output = '';
+  let lineStart = true;
+  let i = 0;
+
+  /** Copies from i up to, not including, `to`. */
+  const copyTo = (to: number) => {
+    output += source.slice(i, to);
+    i = to;
+  };
+
+  while (i < end) {
+    const c = source[i];
+
+    if (c === '#' && lineStart) {
+      const newline = source.indexOf('\n', i);
+      const next = newline < 0 ? end : newline + 1;
+      const line = source.slice(i, newline < 0 ? end : newline);
+      const define = /^#define(?![A-Za-z])[ \t]*(.*)$/s.exec(line);
+
+      if (!define) {
+        copyTo(next); // another control line: copied unchanged
+      } else {
+        const named = /^([A-Za-z_][A-Za-z0-9_]*)[ \t]*(.*)$/s.exec(define[1]);
+        if (named) defined.set(named[1], named[2]);
+        i = next;
+      }
+      continue;
+    }
+
+    lineStart = c === '\n';
+    if (/[A-Za-z_]/.test(c)) {
+      const name = /^[A-Za-z0-9_]+/.exec(source.slice(i))![0];
+      output += defined.get(name) ?? name;
+      i += name.length;
+    } else if (/[0-9]/.test(c)) {
+      copyTo(i + /^[A-Za-z0-9_.]+/.exec(source.slice(i))![0].length);
+    } else if (c === '"' || c === "'") {
+      let close = i + 1;
+      while (close < end && source[close] !== c) {
+        close += source[close] === '\\' ? 2 : 1;
+      }
+      copyTo(Math.min(close + 1, end));
+    } else if (c === '/' && source[i + 1] === '*') {
+      const close = source.indexOf('*/', i + 2);
+      copyTo(close < 0 ? end : close + 2);
+    } else {
+      copyTo(i + 1);
+    }
+  }
+
+  return output;
+}
+
+// Names that get defined, and names that only look like them.
+const NAMES = ['N', 'MAX', '_x', 'N1', 'xN', 'N_', 'max', 'e'];
+
+/** Random definitions at the top, then random C-like text that uses them. */
+const stress = (seed: number) => {
+  const stdin =
+    '#define N 10\n#define MAX (N + 1)\n#define _x\n' + randomC(seed, NAMES);
+  return { stdin, expectedStdout: preprocess(stdin) };
+};
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -108,6 +176,41 @@ export const exercise: ExerciseSource = {
       stdin: '#define e 5\n#define x 7\nd = 1e5 + 0x1F + e;\n',
       expectedStdout: 'd = 1e5 + 0x1F + 5;\n',
     },
+    // A name straight before a comment, a string and a slash, and a
+    // number straight before a comment.
+    {
+      id: '5a9c0e37',
+      stdin: '#define N 1\nN/* N */N"N"N/N; 2/* N */N\n',
+      expectedStdout: '1/* N */1"N"1/1; 2/* N */1\n',
+    },
+    // Stars, slashes and quotes inside a comment don't end it.
+    {
+      id: 'e20b7f64',
+      stdin: '#define N 1\n/* a*b / N * / N "N **/ N /*/ N */ N\n',
+      expectedStdout: '/* a*b / N * / N "N **/ 1 /*/ N */ 1\n',
+    },
+    // An indented #define is an ordinary line, as is one inside a comment.
+    {
+      id: '71d4a8c2',
+      stdin: ' #define A 1\n/*\n#define B 2\n*/\nA B\n',
+      expectedStdout: ' #define A 1\n/*\n#define B 2\n*/\nA B\n',
+    },
+    // The blanks after the text are part of it; those before it aren't.
+    {
+      id: 'c8f36b15',
+      stdin: '#define W   a b  \n[W]\n',
+      expectedStdout: '[a b  ]\n',
+    },
+    // A #define last of all, with no newline.
+    {
+      id: '0b67d2ea',
+      stdin: 'N\n#define N 1',
+      expectedStdout: 'N\n',
+    },
+    // Random C-like text.
+    { id: '94e1c5f8', ...stress(6061) },
+    { id: 'a3d70b26', ...stress(6062) },
+    { id: '6f8e2c41', ...stress(6063) },
     // A last line with no newline.
     { id: 'a5b6ccd5', stdin: '#define N 1\nN', expectedStdout: '1' },
     // 500 names on one line.

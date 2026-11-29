@@ -1,15 +1,9 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { randomLines, randomNumbers, sortTest } from '../sort-model';
 import sort from '../sort.md' with { type: 'text' };
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
-
-// item000 to item999 in mixed case, shuffled: 37 shares no factor with
-// 1000. Every line is different even with case folded, so the sorted
-// order is certain.
-const word = (n: number) =>
-  `${n % 2 ? 'ITEM' : n % 3 ? 'Item' : 'item'}${String(n).padStart(3, '0')}`;
-const SHUFFLED = Array.from({ length: 1000 }, (_, k) => (k * 37) % 1000);
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -77,15 +71,22 @@ export const exercise: ExerciseSource = {
     },
     // A last line with no newline.
     { id: '39bf7dde', args: ['-f'], stdin: 'b\nA', expectedStdout: 'A\nb\n' },
-    // 1000 words in mixed case.
+    // Random lines in mixed case.
     {
-      id: '9bb69f6b',
+      id: 'e94c20b5',
       args: ['-f'],
-      stdin: SHUFFLED.map((n) => `${word(n)}\n`).join(''),
-      expectedStdout: Array.from(
-        { length: 1000 },
-        (_, n) => `${word(n)}\n`,
-      ).join(''),
+      ...sortTest(randomLines(5151, 'abAB '), [{ fold: true }]),
+    },
+    {
+      id: '2b7a5d81',
+      args: ['-fr'],
+      ...sortTest(randomLines(5152, 'aAbBcC'), [{ fold: true, reverse: true }]),
+    },
+    // -f makes no difference to a numeric sort.
+    {
+      id: 'f306e9c4',
+      args: ['-fn'],
+      ...sortTest(randomNumbers(5153), [{ numeric: true }]),
     },
   ],
 };

@@ -1,4 +1,5 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
@@ -6,6 +7,14 @@ import { meta } from './meta';
 const LONG_LINE = Array.from({ length: 1000 }, (_, i) =>
   String.fromCharCode(33 + (i % 94)),
 ).join('');
+
+// Eight short lines over a few characters, so letters repeat, blanks and
+// tabs sit at the ends, and every length from 0 to 7 turns up.
+const STRESS_LINES = ((r = random(5061)) =>
+  r
+    .shuffle([0, 1, 2, 3, 4, 5, 6, 7])
+    .map((length) => r.text('aab \t', length)))();
+const STRESS = STRESS_LINES.map((line) => `${line}\n`).join('');
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -34,6 +43,17 @@ export const exercise: ExerciseSource = {
     },
     // A last line with no newline.
     { id: '15c76050', stdin: 'abc', expectedStdout: 'cba\n' },
+    // Short random lines of every length.
+    {
+      id: '63e1c8a4',
+      stdin: STRESS,
+      expectedStdout: STRESS_LINES.map(
+        (line) => `${[...line].reverse().join('')}\n`,
+      ).join(''),
+    },
+    // A shorter last line with no newline, after a longer one: it mustn't
+    // pick up the longer one's ending.
+    { id: '8d3f0a62', stdin: 'abcdef\nxy', expectedStdout: 'fedcba\nyx\n' },
     // A 1000-character line.
     {
       id: 'd1218eb5',

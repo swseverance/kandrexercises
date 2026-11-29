@@ -62,6 +62,24 @@ export const exercise: ExerciseSource = {
       ],
       expectedStdout: 'endstart\n',
     },
+    // A single byte, and a file of only newlines.
+    {
+      id: '0c84e7b2',
+      args: ['one.txt', 'lines.txt'],
+      files: [
+        { name: 'one.txt', content: 'x' },
+        { name: 'lines.txt', content: '\n\n\n' },
+      ],
+      expectedStdout: 'x\n\n\n',
+    },
+    // Two buffers exactly: the second read fills the buffer again, and a
+    // third finds the end.
+    {
+      id: 'f51a36d9',
+      args: ['two.txt'],
+      files: [{ name: 'two.txt', content: bytes(2048) }],
+      expectedStdout: bytes(2048),
+    },
     // NUL and non-ASCII bytes.
     {
       id: '0a51dfec',

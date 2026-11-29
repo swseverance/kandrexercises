@@ -1,10 +1,21 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
 
-// Every integer from -500 to 500, one per line.
-const RANGE = Array.from({ length: 1001 }, (_, i) => `${i - 500}\n`).join('');
+// Where the number of digits changes: 9 and 10, 99 and 100, and so on up to
+// a billion, each of them negated too.
+const DIGIT_BOUNDARIES = Array.from({ length: 9 }, (_, k) => 10 ** (k + 1))
+  .flatMap((power) => [power - 1, power, -(power - 1), -power])
+  .map((n) => `${n}\n`)
+  .join('');
+
+// A dozen numbers from anywhere an int can reach.
+const ANYWHERE = ((r = random(4121)) =>
+  Array.from({ length: 12 }, () => `${(r.next() | 0) >> r.below(31)}\n`).join(
+    '',
+  ))();
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -33,7 +44,13 @@ export const exercise: ExerciseSource = {
     { id: '72aae8ff', stdin: '-2147483648\n', expectedStdout: '-2147483648\n' },
     // A last line with no newline.
     { id: 'ed0ba2fe', stdin: '1\n-25', expectedStdout: '1\n-25\n' },
-    // Every integer from -500 to 500.
-    { id: '1ca764f7', stdin: RANGE, expectedStdout: RANGE },
+    // Each change in the number of digits.
+    {
+      id: '4b6e02d9',
+      stdin: DIGIT_BOUNDARIES,
+      expectedStdout: DIGIT_BOUNDARIES,
+    },
+    // Numbers of every size.
+    { id: 'c07a51f3', stdin: ANYWHERE, expectedStdout: ANYWHERE },
   ],
 };

@@ -113,12 +113,33 @@ export const exercise: ExerciseSource = {
       files: [{ name: 'a.txt', content: 'x'.repeat(1000) + '\n' }],
       expectedStdout: 'a.txt  page 1\n\n' + 'x'.repeat(1000) + '\n',
     },
-    // 500 lines: 50 pages.
+    // 20 lines fill two pages exactly; an empty file and a 21-line one
+    // follow, each starting its page numbers again.
     {
-      id: '0dd21ac9',
-      args: ['big.txt'],
-      files: [{ name: 'big.txt', content: lines(500) }],
-      expectedStdout: pages('big.txt', lines(500), true),
+      id: '6d28f0b4',
+      args: ['a.txt', 'none.txt', 'b.txt'],
+      files: [
+        { name: 'a.txt', content: lines(20, 'a') },
+        { name: 'none.txt', content: '' },
+        { name: 'b.txt', content: lines(21, 'b') },
+      ],
+      expectedStdout:
+        pages('a.txt', lines(20, 'a'), true) +
+        pages('none.txt', '', false) +
+        pages('b.txt', lines(21, 'b'), false),
+    },
+    // The same file twice, the second time with no newline at its end.
+    {
+      id: 'a9e53c17',
+      args: ['a.txt', 'b.txt', 'a.txt'],
+      files: [
+        { name: 'a.txt', content: lines(11) },
+        { name: 'b.txt', content: lines(10).slice(0, -1) },
+      ],
+      expectedStdout:
+        pages('a.txt', lines(11), true) +
+        pages('b.txt', lines(10), false) +
+        pages('a.txt', lines(11), false),
     },
   ],
 };

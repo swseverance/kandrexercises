@@ -1,10 +1,15 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
 
-// 500 lines of k and -k.
-const PAIRS = Array.from({ length: 500 }, (_, i) => i + 1);
+// Ten pairs from anywhere an int can reach, a few of them equal.
+const PAIRS = ((r = random(4141)) =>
+  Array.from({ length: 10 }, (): [number, number] => {
+    const x = (r.next() | 0) >> r.below(31);
+    return [x, r.oneIn(4) ? x : (r.next() | 0) >> r.below(31)];
+  }))();
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -35,11 +40,11 @@ export const exercise: ExerciseSource = {
     },
     // A last line with no newline.
     { id: '7d17624b', stdin: '8 9', expectedStdout: '9 8\n' },
-    // 500 lines.
+    // Random pairs.
     {
-      id: 'a94fea24',
-      stdin: PAIRS.map((k) => `${k} -${k}\n`).join(''),
-      expectedStdout: PAIRS.map((k) => `-${k} ${k}\n`).join(''),
+      id: '3fa8d6c2',
+      stdin: PAIRS.map(([x, y]) => `${x} ${y}\n`).join(''),
+      expectedStdout: PAIRS.map(([x, y]) => `${y} ${x}\n`).join(''),
     },
   ],
 };

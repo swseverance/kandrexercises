@@ -1,7 +1,61 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
+
+/**
+ * What entab prints, with a tab stop every n columns from column m: blanks
+ * that run up to a tab stop become a tab (one blank stays a blank), and a
+ * tab in the input is copied, covering any blanks waiting before it.
+ */
+function entab(input: string, m: number, n: number): string {
+  const isTab = (col: number) => col >= m && (col - m) % n === 0;
+  let output = '';
+  let col = 0;
+  let blanks = 0;
+
+  for (const c of input) {
+    if (c === ' ') {
+      blanks++;
+      col++;
+      if (isTab(col)) {
+        output += blanks === 1 ? ' ' : '\t';
+        blanks = 0;
+      }
+      continue;
+    }
+
+    output += c === '\t' ? c : ' '.repeat(blanks) + c;
+    blanks = 0;
+    if (c === '\n') col = 0;
+    else if (c === '\t')
+      do col++;
+      while (!isTab(col));
+    else col++;
+  }
+
+  return output + ' '.repeat(blanks);
+}
+
+/**
+ * A random test: four lines of letters, tabs and (mostly) blanks, entabbed
+ * with the given -m and +n.
+ */
+function stress(seed: number, m: number, n: number) {
+  const r = random(seed);
+  const stdin = Array.from({ length: 4 }, () =>
+    r.text('ab\t     ', r.between(8, 18)),
+  )
+    .map((line) => `${line}\n`)
+    .join('');
+
+  return {
+    args: [`-${m}`, `+${n}`],
+    stdin,
+    expectedStdout: entab(stdin, m, n),
+  };
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -58,6 +112,32 @@ export const exercise: ExerciseSource = {
       stdin: 'a\t  b\na\t    x\n',
       expectedStdout: 'a\t  b\na\t\tx\n',
     },
+    // As in Exercise 1-21, blanks just before a tab are dropped: the tab
+    // covers them. Blanks that already reached a tab stop are not.
+    {
+      id: '6c0e4b72',
+      args: ['+4'],
+      stdin: 'a  \tb\n      \tc\n',
+      expectedStdout: 'a\tb\n\t\tc\n',
+    },
+    // A tab before column m moves to column m.
+    {
+      id: 'd5f19a38',
+      args: ['-6', '+4'],
+      stdin: 'a\t    b\n',
+      expectedStdout: 'a\t\tb\n',
+    },
+    // Blanks that cross column m: only those from m on can become tabs.
+    {
+      id: '48b27e9c',
+      args: ['-3', '+4'],
+      stdin: '       x\n  y\n',
+      expectedStdout: entab('       x\n  y\n', 3, 4),
+    },
+    // Random lines.
+    { id: 'a7d30f61', ...stress(5121, 0, 4) },
+    { id: '195ec8b4', ...stress(5122, 5, 3) },
+    { id: 'f08b62d7', ...stress(5123, 2, 8) },
     // Each line starts again at column 0.
     {
       id: 'c0e9667b',

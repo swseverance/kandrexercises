@@ -1,10 +1,38 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { formatG } from '../../4/calculator';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
 
-// 0.5, 1.5, ... 999.5: few enough digits that %g prints them in full.
-const HALVES = Array.from({ length: 1000 }, (_, k) => `${k + 0.5}`);
+/**
+ * What the program prints: a number is an optional sign straight before
+ * digits holding at most one point, and everything else is skipped a
+ * character at a time. Each is printed as `%g` prints it.
+ */
+const numbersIn = (input: string): string =>
+  (input.match(/[+-]?(?:\d+\.?\d*|\.\d+)/g) ?? [])
+    .map((text) => `${formatG(Number(text), 6)}\n`)
+    .join('');
+
+// Four dense lines: short numbers of every shape with signs, points, letters
+// and blanks packed around them. No zeros, so there's no -0 to argue about,
+// and at most six digits, so %g prints every one in full.
+const STRESS = ((r = random(5021)) =>
+  Array.from({ length: 4 }, () => {
+    let line = '';
+    for (let i = 0; i < 10; i++) {
+      line += r.oneIn(3)
+        ? r.pick([
+            () => `${r.between(1, 999)}`,
+            () => `${r.between(1, 99)}.${r.between(1, 9)}`,
+            () => `.${r.between(1, 99)}`,
+            () => `${r.between(1, 99)}.`,
+          ])() + r.pick('+- x.')
+        : r.pick('+-. x\t');
+    }
+    return line;
+  }).join('\n'))();
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -45,11 +73,21 @@ export const exercise: ExerciseSource = {
     },
     // A number right at the end of the input.
     { id: '7300a3cd', stdin: '1\n2.5', expectedStdout: '1\n2.5\n' },
-    // 1000 numbers.
+    // Where %g changes form, and the zeros it drops.
     {
-      id: '99c592df',
-      stdin: HALVES.join(' ') + '\n',
-      expectedStdout: HALVES.map((x) => `${x}\n`).join(''),
+      id: '2c8b6f13',
+      stdin: '100000 1000000 0.0001 0.00001 2.50 10.0\n',
+      expectedStdout: '100000\n1e+06\n0.0001\n1e-05\n2.5\n10\n',
     },
+    // A sign, then a point, then digits.
+    {
+      id: 'e7f4a920',
+      stdin: '+.5-.25 1.-2\n',
+      expectedStdout: '0.5\n-0.25\n1\n-2\n',
+    },
+    // Two points in a row.
+    { id: '0d5b83ce', stdin: '5..5 ..\n', expectedStdout: '5\n0.5\n' },
+    // Dense random lines; the last ends the input with no newline.
+    { id: '71a3d6e8', stdin: STRESS, expectedStdout: numbersIn(STRESS) },
   ],
 };

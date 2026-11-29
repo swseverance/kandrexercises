@@ -1,9 +1,20 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
 
 const LONG_LINE = '0123456789'.repeat(100) + '\n';
+
+/** What the program prints: each line twice, its newline included. */
+const twice = (input: string): string =>
+  (input.match(/[^\n]*\n|[^\n]+$/g) ?? []).map((line) => line + line).join('');
+
+// Six short lines of letters, blanks and tabs, some of them empty, the last
+// one with no newline: every line must come back whole and in order.
+const STRESS = ((r = random(4071)) =>
+  Array.from({ length: 6 }, () => r.text('ab \t', r.between(0, 9))).join('\n') +
+  'z')();
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -38,6 +49,8 @@ export const exercise: ExerciseSource = {
       stdin: 'first\nlast',
       expectedStdout: 'first\nfirst\nlastlast',
     },
+    // Short random lines.
+    { id: '5e0c2f4d', stdin: STRESS, expectedStdout: twice(STRESS) },
     // A 1000-character line is pushed back whole.
     { id: 'e622904b', stdin: LONG_LINE, expectedStdout: LONG_LINE + LONG_LINE },
   ],

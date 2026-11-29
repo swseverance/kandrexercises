@@ -1,17 +1,9 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { randomLines, sortTest } from '../sort-model';
 import sort from '../sort.md' with { type: 'text' };
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
-
-// 000 to 999 with punctuation between the digits, shuffled: 37 shares no
-// factor with 1000. With -d each line compares as its three digits.
-const PUNCT = ['-', '.', ',', '/', '(', '!'];
-const line = (n: number) => {
-  const [a, b, c] = String(n).padStart(3, '0');
-  return `${a}${PUNCT[n % 6]}${b}${PUNCT[(n + 1) % 6]}${c}`;
-};
-const SHUFFLED = Array.from({ length: 1000 }, (_, k) => (k * 37) % 1000);
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -86,15 +78,39 @@ export const exercise: ExerciseSource = {
     },
     // A last line with no newline.
     { id: '29e03bc9', args: ['-d'], stdin: 'b\n-a', expectedStdout: '-a\nb\n' },
-    // 1000 lines with punctuation between their digits.
+    // A tab counts, as a blank does.
     {
-      id: 'c5d37ed4',
+      id: '61c9d07e',
       args: ['-d'],
-      stdin: SHUFFLED.map((n) => `${line(n)}\n`).join(''),
-      expectedStdout: Array.from(
-        { length: 1000 },
-        (_, n) => `${line(n)}\n`,
-      ).join(''),
+      stdin: 'ab\na\tb\n',
+      expectedStdout: 'a\tb\nab\n',
+    },
+    // Punctuation at the start, in the middle and at the end.
+    {
+      id: 'b84e3f12',
+      args: ['-d'],
+      stdin: 'c-\n-b\na--d\n',
+      expectedStdout: 'a--d\n-b\nc-\n',
+    },
+    // Random lines of letters, digits, blanks and punctuation.
+    {
+      id: '4f20a8d6',
+      args: ['-d'],
+      ...sortTest(randomLines(5161, 'abB1 -.', 12, 5), [{ dir: true }]),
+    },
+    {
+      id: 'd7b5139c',
+      args: ['-df'],
+      ...sortTest(randomLines(5162, 'abAB1 -.', 12, 5), [
+        { dir: true, fold: true },
+      ]),
+    },
+    {
+      id: '09e6c4b3',
+      args: ['-r', '-fd'],
+      ...sortTest(randomLines(5163, 'abAB1 -.', 12, 5), [
+        { dir: true, fold: true, reverse: true },
+      ]),
     },
   ],
 };

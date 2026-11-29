@@ -1,4 +1,5 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import allocator from '../allocator.md' with { type: 'text' };
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
@@ -17,6 +18,58 @@ const MANY_IN =
     .join('') +
   'free 500\n';
 const MANY_OUT = COUNT.map((i) => `${i}\n`).join('') + BAD;
+
+/** What the program prints for these commands, by the description. */
+function run(commands: string[]): string {
+  // Each malloc command's block: live, freed, or never there (NULL).
+  const blocks: ('live' | 'freed' | 'null')[] = [];
+  let output = '';
+
+  for (const command of commands) {
+    const [verb, a, b] = command.split(' ');
+
+    if (verb === 'malloc') {
+      const n = Number(a);
+      const ok = n > 0 && n <= 1000000;
+      output += ok ? `${blocks.length}\n` : 'NULL\n';
+      blocks.push(ok ? 'live' : 'null');
+    } else if (a === 'static' || b !== undefined) {
+      // Not a block, or not the start of one.
+      if (a === 'static' || blocks[Number(a)] !== 'null') output += BAD;
+    } else if (blocks[Number(a)] === 'live') {
+      blocks[Number(a)] = 'freed';
+    } else if (blocks[Number(a)] === 'freed') {
+      output += BAD;
+    }
+  }
+
+  return output;
+}
+
+/**
+ * Twenty-four random commands: blocks of all sizes allocated, freed in no
+ * order, freed twice, freed from the inside, with refused sizes and the
+ * static array mixed in.
+ */
+function stress(seed: number) {
+  const r = random(seed);
+  let count = 0;
+  const commands = Array.from({ length: 24 }, () => {
+    const which = count === 0 ? 0 : r.below(8);
+    if (which <= 2) {
+      count++;
+      return `malloc ${r.pick([1, 7, 8, 9, 100, 5000, 0, 1000001, r.between(1, 300)])}`;
+    }
+    if (which === 3) return 'free static';
+    if (which === 4) return `free ${r.below(count)} +${r.pick([1, 4, 8, 16])}`;
+    return `free ${r.below(count)}`;
+  });
+
+  return {
+    stdin: commands.map((command) => `${command}\n`).join(''),
+    expectedStdout: run(commands),
+  };
+}
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -68,6 +121,30 @@ export const exercise: ExerciseSource = {
         'free static\nmalloc 20\nmalloc 30\nfree 1\nfree 0\nmalloc 40\nfree 2\n',
       expectedStdout: BAD + '0\n1\n2\n',
     },
+    // Blocks freed in the middle, then either side, then all again.
+    {
+      id: '4a8d2f61',
+      stdin:
+        'malloc 16\nmalloc 16\nmalloc 16\nfree 1\nfree 0\nfree 2\nfree 1\nfree 0\nfree 2\n',
+      expectedStdout: '0\n1\n2\n' + BAD + BAD + BAD,
+    },
+    // A freed block's memory handed out again is a new block: the old
+    // number is still freed, and the new one can be freed once.
+    {
+      id: 'c05e97b3',
+      stdin: 'malloc 64\nfree 0\nmalloc 64\nfree 1\nfree 1\n',
+      expectedStdout: '0\n1\n' + BAD,
+    },
+    // An address one byte into a block, and one just past its start.
+    {
+      id: '71f3a0d8',
+      stdin: 'malloc 8\nfree 0 +1\nfree 0 +8\nfree 0\n',
+      expectedStdout: '0\n' + BAD + BAD,
+    },
+    // Random commands.
+    { id: 'e6b41c95', ...stress(8071) },
+    { id: '2d90f7a8', ...stress(8072) },
+    { id: '8c357e06', ...stress(8073) },
     // A last line with no newline.
     { id: 'a5ce1c83', stdin: 'malloc 5\nfree 0', expectedStdout: '0\n' },
     // 1000 blocks freed, then one freed again.

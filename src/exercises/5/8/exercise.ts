@@ -1,37 +1,81 @@
 import { ExerciseSource } from '../../../models/exercise';
+import { random } from '../../utils';
 import description from './description.md' with { type: 'text' };
 import solution from './main.c' with { type: 'text' };
 import { meta } from './meta';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-// Every month and day from 1 to 31 in 1900, which isn't a leap year:
-// the day of the year, or error for a date that doesn't exist.
-const ALL_DATES = Array.from({ length: 12 * 31 }, (_, i) => {
-  const month = Math.floor(i / 31) + 1;
-  const day = (i % 31) + 1;
-  const date = new Date(Date.UTC(1900, month - 1, day));
-  const exists = date.getUTCMonth() === month - 1;
-  const yearday = (date.getTime() - Date.UTC(1900, 0, 1)) / DAY + 1;
+/** What the program prints for a year, month and day, by the calendar. */
+function dayOfYear(year: number, month: number, day: number): string {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const exists =
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
 
-  return {
-    input: `1900 ${month} ${day}\n`,
-    output: exists ? `${yearday}\n` : 'error\n',
-  };
-});
+  return exists
+    ? `${(date.getTime() - Date.UTC(year, 0, 1)) / DAY + 1}\n`
+    : 'error\n';
+}
 
-// Every day of 2000, a leap year, and the day either side.
-const ALL_YEARDAYS = Array.from({ length: 368 }, (_, yearday) => {
-  const date = new Date(Date.UTC(2000, 0, yearday));
-  const exists = yearday >= 1 && yearday <= 366;
+/** What the program prints for a year and a day of that year. */
+function monthDay(year: number, yearday: number): string {
+  const date = new Date(Date.UTC(year, 0, yearday));
 
-  return {
-    input: `2000 ${yearday}\n`,
-    output: exists
-      ? `${date.getUTCMonth() + 1} ${date.getUTCDate()}\n`
-      : 'error\n',
-  };
-});
+  return yearday >= 1 && date.getUTCFullYear() === year
+    ? `${date.getUTCMonth() + 1} ${date.getUTCDate()}\n`
+    : 'error\n';
+}
+
+// The last day of each month and the day after it, in 1900 (a century year
+// that isn't a leap year) and 2000 (one that is): every length in both
+// rows of the table is checked from both sides.
+const MONTH_ENDS = [1900, 2000].map((year) =>
+  Array.from({ length: 12 }, (_, i) => {
+    const last = new Date(Date.UTC(year, i + 1, 0)).getUTCDate();
+    return [
+      [year, i + 1, last],
+      [year, i + 1, last + 1],
+    ];
+  }).flat(),
+);
+
+// The first day of each month as a day of the year, and the day before it,
+// in the same two years.
+const MONTH_STARTS = [1900, 2000].map((year) =>
+  Array.from({ length: 12 }, (_, i) => {
+    const first = (Date.UTC(year, i, 1) - Date.UTC(year, 0, 1)) / DAY + 1;
+    return [
+      [year, first - 1],
+      [year, first],
+    ];
+  }).flat(),
+);
+
+// Sixteen lines of either kind, in years of every sort: ordinary, leap,
+// and centuries that are and aren't leap years. Days run one past what any
+// month or year has, so some are errors.
+const RANDOM = ((r = random(5081)) =>
+  Array.from({ length: 16 }, () => {
+    const year = r.pick([1987, 1988, 1900, 2000, 2100, 2400, 1996, 2023]);
+    return r.oneIn(2)
+      ? [year, r.between(1, 12), r.between(1, 32)]
+      : [year, r.between(1, 367)];
+  }))();
+
+const input = (rows: number[][]): string =>
+  rows.map((row) => `${row.join(' ')}\n`).join('');
+const output = (rows: number[][]): string =>
+  rows
+    .map((row) =>
+      row.length === 3
+        ? dayOfYear(row[0], row[1], row[2])
+        : monthDay(row[0], row[1]),
+    )
+    .join('');
 
 export const exercise: ExerciseSource = {
   ...meta,
@@ -78,6 +122,12 @@ export const exercise: ExerciseSource = {
       stdin: '1987 0 1\n1987 13 1\n1987 -1 1\n',
       expectedStdout: 'error\nerror\nerror\n',
     },
+    // The same in a leap year, and a month and day both 0.
+    {
+      id: '7e41c0b8',
+      stdin: '1988 0 1\n1988 13 1\n1988 0 0\n1987 0 0\n',
+      expectedStdout: 'error\nerror\nerror\nerror\n',
+    },
     // Days that don't exist in their month.
     {
       id: '5c62d009',
@@ -96,17 +146,45 @@ export const exercise: ExerciseSource = {
       stdin: '2024 2 29\n2024 60',
       expectedStdout: '60\n2 29\n',
     },
-    // Days 1 to 31 of every month in 1900.
+    // Day 32 of December, which no year has.
     {
-      id: '1b93f625',
-      stdin: ALL_DATES.map((t) => t.input).join(''),
-      expectedStdout: ALL_DATES.map((t) => t.output).join(''),
+      id: '0f7b21c5',
+      stdin: '1987 12 32\n1988 12 32\n',
+      expectedStdout: 'error\nerror\n',
     },
-    // Days 0 to 367 of 2000.
+    // Century years, both ways round: 1900 and 2100 aren't leap years,
+    // 2000 and 2400 are.
     {
-      id: '7ef9233e',
-      stdin: ALL_YEARDAYS.map((t) => t.input).join(''),
-      expectedStdout: ALL_YEARDAYS.map((t) => t.output).join(''),
+      id: 'c4d9e836',
+      stdin: '2100 2 29\n2400 2 29\n1900 60\n2000 60\n1900 366\n2400 366\n',
+      expectedStdout: 'error\n60\n3 1\n2 29\nerror\n12 31\n',
     },
+    // The end of every month in 1900, and the day after.
+    {
+      id: '5a1e9f47',
+      stdin: input(MONTH_ENDS[0]),
+      expectedStdout: output(MONTH_ENDS[0]),
+    },
+    // The end of every month in 2000, and the day after.
+    {
+      id: 'e83c6b02',
+      stdin: input(MONTH_ENDS[1]),
+      expectedStdout: output(MONTH_ENDS[1]),
+    },
+    // The start of every month of 1900 as a day of the year, and the day
+    // before.
+    {
+      id: '27f0a4d9',
+      stdin: input(MONTH_STARTS[0]),
+      expectedStdout: output(MONTH_STARTS[0]),
+    },
+    // The same in 2000.
+    {
+      id: 'b6582e1c',
+      stdin: input(MONTH_STARTS[1]),
+      expectedStdout: output(MONTH_STARTS[1]),
+    },
+    // Random dates and days, in years of every sort.
+    { id: '91d47ca3', stdin: input(RANDOM), expectedStdout: output(RANDOM) },
   ],
 };

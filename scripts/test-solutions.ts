@@ -16,7 +16,10 @@ import {
   compileArgs,
   COMPILER_PACKAGE,
   OUTPUT_LIMIT_BYTES,
+  prelude,
+  preludeFile,
   RUN_TIMEOUT_MS,
+  runEnv,
   STARTUP_FILE,
   STARTUP_SOURCE,
   WORKSPACE,
@@ -28,18 +31,7 @@ import { ExerciseSource } from '../src/models/exercise';
  * why. They are still run: one that starts passing fails the suite, so its
  * entry gets removed.
  */
-const KNOWN_BROKEN: Record<string, string> = {
-  '5-7': 'passes, but its own qsort draws a linker warning',
-  '6-2': "declares its own strdup, which conflicts with the C library's",
-  '6-3': "declares its own strdup, which conflicts with the C library's",
-  '6-4': "declares its own strdup, which conflicts with the C library's",
-  '6-5': "declares its own strdup, which conflicts with the C library's",
-  '6-6': "declares its own strdup, which conflicts with the C library's",
-  '8-4': 'one fseek test gives a different answer',
-  '8-6': "defines its own calloc, which the linker won't allow",
-  '8-7': 'uses sbrk, which aborts',
-  '8-8': 'uses sbrk, which aborts',
-};
+const KNOWN_BROKEN: Record<string, string> = {};
 
 type Outcome = { name: string; exerciseId: string; problems: string[] };
 
@@ -65,8 +57,11 @@ async function check(
   await sandbox.fs.mkdir(dir, { recursive: true });
   await sandbox.fs.writeText(`${dir}/main.c`, source);
 
+  const before = prelude(source);
+  if (before) await sandbox.fs.writeText(preludeFile(dir), before);
+
   const compiled = await sandbox
-    .command('clang', compileArgs(dir))
+    .command('clang', compileArgs(dir, before !== null))
     .run({ check: false, timeoutMs: COMPILE_TIMEOUT_MS });
   const compilerOutput = decoder.decode(compiled.stderr.bytes).trim();
 
@@ -97,7 +92,10 @@ async function check(
 
     try {
       const output = await sandbox
-        .command(program.command(commandName(test)), test.args ?? [], { cwd })
+        .command(program.command(commandName(test)), test.args ?? [], {
+          cwd,
+          env: runEnv(test),
+        })
         .run({
           check: false,
           stdin: test.stdin ?? '',

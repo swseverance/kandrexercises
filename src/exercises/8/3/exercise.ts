@@ -38,6 +38,17 @@ export const exercise: ExerciseSource = {
       files: [{ name: 'out.txt', content: 'old old old old old\n' }],
       expectedStdout: 'new\n' + END,
     },
+    // A single byte, and a single newline.
+    { id: '2b7d90e4', stdin: 'x', expectedStdout: 'x' + END },
+    { id: 'e40c5a18', stdin: '\n', expectedStdout: '\n' + END },
+    // An existing out.txt that's longer than what replaces it, by more
+    // than a buffer.
+    {
+      id: '96f1c3d7',
+      stdin: 'short\n',
+      files: [{ name: 'out.txt', content: bytes(3000) }],
+      expectedStdout: 'short\n' + END,
+    },
     // NUL and non-ASCII bytes.
     {
       id: '82860dd8',
@@ -49,6 +60,8 @@ export const exercise: ExerciseSource = {
     // One byte more and one byte less than a buffer.
     { id: 'a94b1eb7', stdin: bytes(1025), expectedStdout: bytes(1025) + END },
     { id: 'cf1a4d40', stdin: bytes(1023), expectedStdout: bytes(1023) + END },
+    // Two buffers exactly.
+    { id: '5a83e1c6', stdin: bytes(2048), expectedStdout: bytes(2048) + END },
     // 6000 bytes: several buffers each way.
     { id: '84087368', stdin: bytes(6000), expectedStdout: bytes(6000) + END },
   ],

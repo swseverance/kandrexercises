@@ -58,6 +58,38 @@ export const exercise: ExerciseSource = {
       stdin: 'bfree 0 1000\nmalloc 600\nfree\nmalloc 600\n',
       expectedStdout: 'arena\narena\n',
     },
+    // Two blocks side by side join into one, whichever is freed first.
+    {
+      id: '5d1e8a40',
+      stdin: 'bfree 0 512\nbfree 512 512\nmalloc 900\n',
+      expectedStdout: 'arena\n',
+    },
+    {
+      id: 'b97c3f26',
+      stdin: 'bfree 512 512\nbfree 0 512\nmalloc 900\n',
+      expectedStdout: 'arena\n',
+    },
+    // Two blocks with a gap between them don't: each holds 400, neither
+    // 900, nor the two together.
+    {
+      id: '0e6a4d93',
+      stdin:
+        'bfree 0 512\nbfree 1024 512\nmalloc 400\nmalloc 400\nmalloc 900\n',
+      expectedStdout: 'arena\narena\nheap\n',
+    },
+    // A block that starts and ends off the alignment still gives what's
+    // whole inside it.
+    {
+      id: 'f43b17c8',
+      stdin: 'bfree 3 1001\nmalloc 900\n',
+      expectedStdout: 'arena\n',
+    },
+    // A block that is all of the array.
+    {
+      id: '6a20d5e9',
+      stdin: 'bfree 0 10000\nmalloc 9000\nfree\nmalloc 9000\n',
+      expectedStdout: 'arena\narena\n',
+    },
     // A last line with no newline.
     {
       id: '555326d8',
