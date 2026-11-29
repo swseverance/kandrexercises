@@ -33,6 +33,18 @@
                 "glob": "**/*",
                 "input": "node_modules/@ant-design/icons-angular/src/inline-svg/",
                 "output": "/assets/"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/@wasmer/sdk/dist",
+                "output": "/wasmer/dist/",
+                "ignore": ["**/*.map", "**/*.d.ts"]
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/@wasmer/sdk/pkg",
+                "output": "/wasmer/pkg/",
+                "ignore": ["**/*.map", "**/*.d.ts"]
               }
             ],
             "styles": [
@@ -82,7 +94,11 @@
           },
           "defaultConfiguration": "development",
           "options": {
-            "proxyConfig": "proxy.conf.json"
+            "proxyConfig": "proxy.conf.json",
+            "headers": {
+              "Cross-Origin-Opener-Policy": "same-origin",
+              "Cross-Origin-Embedder-Policy": "require-corp"
+            }
           }
         },
         "test": {

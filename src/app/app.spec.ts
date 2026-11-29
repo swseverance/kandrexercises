@@ -13,6 +13,7 @@ import {
 import { provideNzIcons } from 'ng-zorro-antd/icon';
 import { App } from './app';
 import { Auth, type AuthUser } from './services/auth';
+import { ExerciseRunner } from './services/exercise-runner';
 import type { ThemeController, ThemeMode } from './services/theme';
 
 function fakeAuth(user: AuthUser | null) {
@@ -23,6 +24,8 @@ function fakeAuth(user: AuthUser | null) {
     signOut: vi.fn(),
   };
 }
+
+const runner = { preload: vi.fn() };
 
 async function render(auth = fakeAuth(null)) {
   await TestBed.configureTestingModule({
@@ -39,6 +42,7 @@ async function render(auth = fakeAuth(null)) {
         SunOutline,
       ]),
       { provide: Auth, useValue: auth },
+      { provide: ExerciseRunner, useValue: runner },
     ],
   }).compileComponents();
 
@@ -50,6 +54,14 @@ async function render(auth = fakeAuth(null)) {
 describe('App', () => {
   afterEach(() => {
     delete window.theme;
+  });
+
+  it('starts fetching the compiler once it has rendered', async () => {
+    runner.preload.mockClear();
+
+    await render();
+
+    expect(runner.preload).toHaveBeenCalledTimes(1);
   });
 
   it('renders the title', async () => {

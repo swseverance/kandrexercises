@@ -1,0 +1,5 @@
+# Cross-origin isolation: the browser only lets a page share memory with
+# its workers, which running C code here needs, when every page sends these.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp

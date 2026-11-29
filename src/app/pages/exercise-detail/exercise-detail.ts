@@ -71,7 +71,7 @@ export class ExerciseDetail {
 
   private readonly editor = viewChild(CodeEditor);
 
-  private readonly runner = inject(ExerciseRunner);
+  protected readonly runner = inject(ExerciseRunner);
   private readonly drafts = inject(DraftStore);
   private readonly message = inject(NzMessageService);
   private readonly modal = inject(NzModalService);

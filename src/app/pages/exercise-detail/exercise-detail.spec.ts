@@ -67,6 +67,7 @@ async function render(
   };
   const modal = { confirm: vi.fn() };
   const runner = {
+    compilerDownload: signal<{ percent: number | null } | null>(null),
     format: vi.fn(async (code: string) => code),
     submit: vi.fn(async (): Promise<SubmissionResult | null> => null),
   };
@@ -334,6 +335,18 @@ describe('ExerciseDetail', () => {
       expect(consoleError).toHaveBeenCalled();
       expect(button(root, 'Submit').disabled).toBe(false);
     });
+  });
+
+  it('shows how far along the compiler download is', async () => {
+    const { fixture, root, runner } = await render(EXERCISE);
+    expect(root.querySelector('.compiler-download')).toBeNull();
+
+    runner.compilerDownload.set({ percent: 42 });
+    await fixture.whenStable();
+
+    expect(root.querySelector('.compiler-download')?.textContent?.trim()).toBe(
+      'Downloading compiler 42%',
+    );
   });
 
   describe('formatting', () => {

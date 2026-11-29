@@ -19,6 +19,15 @@
 
   <ng-template #submit>
     <div class="code-actions">
+      <!-- The first submission waits for the compiler to arrive. -->
+      @if (runner.compilerDownload(); as download) {
+        <span class="compiler-download" role="status">
+          Downloading compiler{{
+            download.percent === null ? '…' : ' ' + download.percent + '%'
+          }}
+        </span>
+      }
+
       <button
         nz-button
         nzType="primary"

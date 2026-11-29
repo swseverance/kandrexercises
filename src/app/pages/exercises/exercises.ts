@@ -66,26 +66,31 @@ export class Exercises {
     inject(DestroyRef).onDestroy(() => this.sidebar.present.set(false));
     afterNextRender(() => this.sidebar.resolveDefault());
 
+    const userId$ = toObservable(inject(Auth).user).pipe(
+      map((user) => user?.id ?? null),
+      distinctUntilChanged(),
+    );
+
     // Loaded whenever who is signed in changes, and cleared on sign-out.
     // There's never a user while prerendering, so no request is made then.
-    toObservable(inject(Auth).user)
+    userId$
       .pipe(
-        map((user) => user?.id ?? null),
-        distinctUntilChanged(),
-        switchMap((userId) => (userId ? this.loadStatuses() : of({}))),
+        switchMap((userId) =>
+          this.loadStatuses(userId).pipe(
+            // Progress is an extra: the list works without it.
+            catchError((err) => {
+              console.error('[exercises] failed to load progress', err);
+              this.message.error("Couldn't load your progress");
+              return of({});
+            }),
+          ),
+        ),
         takeUntilDestroyed(),
       )
       .subscribe((statuses) => this.statuses.set(statuses));
   }
 
-  private loadStatuses() {
-    return this.progress.getStatuses().pipe(
-      // Progress is an extra: the list works without it.
-      catchError((err) => {
-        console.error('[exercises] failed to load progress', err);
-        this.message.error("Couldn't load your progress");
-        return of({});
-      }),
-    );
+  private loadStatuses(userId: string | null) {
+    return userId ? this.progress.getStatuses() : of({});
   }
 }
