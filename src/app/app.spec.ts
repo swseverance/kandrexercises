@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import {
   GithubOutline,
   LoginOutline,
@@ -11,6 +11,7 @@ import {
   SunOutline,
 } from '@ant-design/icons-angular/icons';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
+import { NzMessageService } from 'ng-zorro-antd/message';
 import { App } from './app';
 import { Auth, type AuthUser } from './services/auth';
 import { ExerciseRunner } from './services/exercise-runner';
@@ -21,7 +22,7 @@ function fakeAuth(user: AuthUser | null) {
     user: signal(user),
     known: signal(true),
     signIn: vi.fn(),
-    signOut: vi.fn(),
+    signOut: vi.fn(async () => undefined),
   };
 }
 
@@ -100,6 +101,68 @@ describe('App', () => {
     root.querySelector<HTMLButtonElement>('[aria-label="Sign out"]')?.click();
 
     expect(auth.signOut).toHaveBeenCalled();
+  });
+
+  describe('coming back from signing in', () => {
+    afterEach(() => {
+      history.replaceState(null, '', '/');
+      vi.restoreAllMocks();
+    });
+
+    async function arrive(url: string, user: AuthUser | null) {
+      history.replaceState(null, '', url);
+      // On the class: the message is sent while the app is being made.
+      const success = vi.spyOn(NzMessageService.prototype, 'success');
+      const fixture = await render(fakeAuth(user));
+      await fixture.whenStable();
+
+      return { success, router: TestBed.inject(Router) };
+    }
+
+    const ADA = { id: 'u1', name: 'Ada', email: 'ada@example.com' };
+
+    it('says so, and takes the marker off the address', async () => {
+      const { success, router } = await arrive('/?page=2&signed-in=1', ADA);
+
+      expect(success).toHaveBeenCalledWith('Signed in');
+      expect(router.url).toBe('/?page=2');
+    });
+
+    it('says nothing if they turned back, but still tidies the address', async () => {
+      const { success, router } = await arrive('/?signed-in=1', null);
+
+      expect(success).not.toHaveBeenCalled();
+      expect(router.url).toBe('/');
+    });
+
+    it('says nothing on an ordinary visit', async () => {
+      const { success } = await arrive('/', ADA);
+
+      expect(success).not.toHaveBeenCalled();
+    });
+  });
+
+  it('says so once signed out, or that it failed', async () => {
+    const auth = fakeAuth({ id: 'u1', name: 'Ada', email: 'ada@example.com' });
+    const fixture = await render(auth);
+    const root = fixture.nativeElement as HTMLElement;
+    const message = TestBed.inject(NzMessageService);
+    const success = vi.spyOn(message, 'success');
+    const error = vi.spyOn(message, 'error');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const signOut = () =>
+      root.querySelector<HTMLButtonElement>('[aria-label="Sign out"]')?.click();
+
+    signOut();
+    await fixture.whenStable();
+    expect(success).toHaveBeenCalledWith('Signed out');
+
+    auth.signOut.mockRejectedValueOnce(new Error('offline'));
+    signOut();
+    await fixture.whenStable();
+    expect(error).toHaveBeenCalledWith('Failed to Sign Out');
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   it('toggles the theme', async () => {

@@ -19,3 +19,8 @@ if (typeof Range !== 'undefined') {
     Object.assign([], { item: () => null }) as unknown as DOMRectList;
   Range.prototype.getBoundingClientRect ??= () => EMPTY_RECT as DOMRect;
 }
+
+// Nor does it scroll: the app scrolls its content to the top on navigation.
+if (typeof Element !== 'undefined') {
+  Element.prototype.scrollTo ??= () => undefined;
+}

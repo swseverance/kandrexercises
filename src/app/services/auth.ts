@@ -10,6 +10,13 @@ import {
 } from '@angular/core';
 import { createAuthClient } from 'better-auth/client';
 
+/**
+ * A query parameter on the address Google sends a visitor back to, so the
+ * page they land on can tell they've just signed in. The app takes it off
+ * again as soon as it has seen it.
+ */
+export const SIGNED_IN_PARAM = 'signed-in';
+
 export type AuthUser = {
   id: string;
   name: string;
@@ -55,14 +62,21 @@ export class Auth {
   /** Sends the visitor to Google, then back to the page they were on. */
   signIn(): void {
     const { pathname, search } = this.document.location;
+    const params = new URLSearchParams(search);
+    params.set(SIGNED_IN_PARAM, '1');
 
     void this.client?.signIn.social({
       provider: 'google',
-      callbackURL: pathname + search,
+      callbackURL: `${pathname}?${params}`,
     });
   }
 
-  signOut(): void {
-    void this.client?.signOut();
+  /** Ends the session; rejects if it couldn't be ended. */
+  async signOut(): Promise<void> {
+    const result = await this.client?.signOut();
+
+    if (result?.error) {
+      throw new Error(result.error.message ?? 'Sign out failed');
+    }
   }
 }
